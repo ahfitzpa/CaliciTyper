@@ -77,18 +77,24 @@ RIVM_WINDOW_MIN_COVERAGE = float(os.environ.get("CALICITYPER_MIN_WINDOW_COVERAGE
 RIVM_WINDOW_MODE = os.environ.get("CALICITYPER_RIVM_WINDOW_MODE", "").lower() in ("1", "true", "yes")
 
 # Acceptance floor in aligned informative sites (calls below are still reported with `_accepted` reason).
-MIN_INFORMATIVE_SITES = int(os.environ.get("CALICITYPER_MIN_SITES", 300))
+# Region-specific defaults (170 nt RdRp / 200 nt VP1) recover all routine primer-trimmed genotyping
+# amplicons (Regions A–D and dual ORF1/ORF2 PolCap) whilst excluding <= 142 nt fragments and RT-qPCR products.
+_ENV_MIN_SITES = os.environ.get("CALICITYPER_MIN_SITES")
+MIN_INFORMATIVE_SITES = int(_ENV_MIN_SITES) if _ENV_MIN_SITES else 200
 MIN_INFORMATIVE_SITES_ORF1 = (
     int(os.environ["CALICITYPER_MIN_SITES_ORF1"])
-    if os.environ.get("CALICITYPER_MIN_SITES_ORF1") else None
+    if os.environ.get("CALICITYPER_MIN_SITES_ORF1")
+    else (int(_ENV_MIN_SITES) if _ENV_MIN_SITES else 170)
 )
 MIN_INFORMATIVE_SITES_ORF2 = (
     int(os.environ["CALICITYPER_MIN_SITES_ORF2"])
-    if os.environ.get("CALICITYPER_MIN_SITES_ORF2") else None
+    if os.environ.get("CALICITYPER_MIN_SITES_ORF2")
+    else (int(_ENV_MIN_SITES) if _ENV_MIN_SITES else 200)
 )
 PRESETS = {
-    "default": {},
+    "default": {"min_sites_orf1": 170, "min_sites_orf2": 200},
     "polcap": {"min_sites_orf1": 170, "min_sites_orf2": 250},
+    "strict": {"min_sites_orf1": 300, "min_sites_orf2": 300},
 }
 
 

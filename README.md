@@ -119,8 +119,8 @@ calicityper type contigs.fasta -o typed.tsv --report run01 --threads 8
 # Typing with sapovirus dual typing off (genogroup only)
 calicityper type contigs.fasta -o typed.tsv --no-type-sapovirus
 
-# Short dual PolCap amplicons (570/579 bp): per-region aligned-site floors
-calicityper type amplicons.fasta -o typed.tsv --preset polcap
+# Strict 300-nt floor for assembled contigs (default is 170 nt RdRp / 200 nt VP1)
+calicityper type contigs.fasta -o typed.tsv --preset strict
 
 # Putative-novel screen (tentative). Norovirus: mean + 2 SD patristic bounds.
 # Sapovirus: the VP1 distance cut-off's outcome; RdRp is not screened.
@@ -161,8 +161,9 @@ explicit refusal to call.
    the genogroup's pre-aligned reference set for that region, then placed by
    neighbour joining with 100 bootstrap replicates. The nearest reference's
    type is the call; the bootstrap value is reported beside it and gates
-   acceptance at **70%**. Queries overlapping fewer than **300** alignment
-   columns are not called. GII.4 variants need sequence from VP1 residue 279
+   acceptance at **70%**. Queries overlapping fewer than **170** alignment
+   columns in RdRp or **200** in VP1 are not accepted by default (override with
+   `--min-sites 300` or `--preset strict`). GII.4 variants need sequence from VP1 residue 279
    to the C-terminus, so a short amplicon gets a genotype but no variant.
 3. **Sapovirus — distance typing.** Uncorrected nucleotide p-distance (Zhao
    *et al.* 2024) over shared unambiguous columns, with gaps and ambiguities
@@ -254,7 +255,7 @@ Full troubleshooting and performance guidance: [`docs/REFERENCE.md`](docs/REFERE
 - Speed-ups available, all opt-in and off by default so results stay bit-reproducible:
   - `--fast-boot` stops bootstrapping at 25 of 100 replicates when support is already unanimous or hopeless. Measured gain is only ~1% on a full panel, and it changed a handful of calls, so it is not recommended for reportable runs.
   - `--fast-novel` reuses cached ML reference backbone trees during putative-novel screening.
-  - `--preset polcap` (`--min-sites-orf1 170 --min-sites-orf2 250`) accepts dual `Genotype[P-type]` calls on 570/579 bp PolCap amplicons, where the polymerase half is shorter than the default 300-column floor. `--min-sites-orf1/--min-sites-orf2` set the two floors directly.
+  - By default, CaliciTyper requires `>= 170` aligned sites in RdRp (`ORF1`) and `>= 200` in VP1 (`ORF2`), recovering routine primer-trimmed genotyping amplicons (Regions A–D and 570/579 bp dual PolCap) out of the box; pass `--preset strict` (`--min-sites 300`) for a stricter 300-site floor, or set `--min-sites-orf1`/`--min-sites-orf2` directly.
 - For large batches, prefer TSV/JSON outputs, use `--report-max-panels N` and/or `--no-tree`, and ensure adequate RAM/disk for alignments, trees, and report artifacts. See [`docs/REFERENCE.md`](docs/REFERENCE.md#performance-and-scalability).
 
 ## Dependencies and reproducible environments

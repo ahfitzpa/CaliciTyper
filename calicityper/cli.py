@@ -62,13 +62,17 @@ def _apply_runtime_overrides(a):
     workers do not inherit module state changed at run time, so setting it in
     the parent alone would only take effect with --threads 1.
     """
+    if getattr(a, "min_sites", None) is not None:
+        cg.MIN_INFORMATIVE_SITES = a.min_sites
+        cg.MIN_INFORMATIVE_SITES_ORF1 = a.min_sites
+        cg.MIN_INFORMATIVE_SITES_ORF2 = a.min_sites
     preset = getattr(a, "preset", None)
     if preset is not None:
         cfg = cg.PRESETS.get(preset, {})
-        cg.MIN_INFORMATIVE_SITES_ORF1 = cfg.get("min_sites_orf1")
-        cg.MIN_INFORMATIVE_SITES_ORF2 = cfg.get("min_sites_orf2")
-    if getattr(a, "min_sites", None) is not None:
-        cg.MIN_INFORMATIVE_SITES = a.min_sites
+        if "min_sites_orf1" in cfg:
+            cg.MIN_INFORMATIVE_SITES_ORF1 = cfg["min_sites_orf1"]
+        if "min_sites_orf2" in cfg:
+            cg.MIN_INFORMATIVE_SITES_ORF2 = cfg["min_sites_orf2"]
     if getattr(a, "min_sites_orf1", None) is not None:
         cg.MIN_INFORMATIVE_SITES_ORF1 = a.min_sites_orf1
     if getattr(a, "min_sites_orf2", None) is not None:
@@ -205,15 +209,15 @@ def _add_type_args(p):
                    help="run putative-novel screening on every call (default: only calls not accepted by bootstrap)")
     adv = p.add_argument_group("advanced (affect correctness/reproducibility; prefer CLI flags over env vars)")
     adv.add_argument("--preset", choices=sorted(cg.PRESETS), default=None,
-                     help="amplicon threshold preset: 'polcap' sets --min-sites-orf1 170 --min-sites-orf2 250 "
-                          "for 570/579 bp dual PolCap amplicons")
+                     help="threshold preset: 'default' (170 nt RdRp / 200 nt VP1), 'polcap' (170/250) "
+                          "or 'strict' (300/300 for assembled contigs)")
     adv.add_argument("--min-sites", type=int, default=None, metavar="N",
-                     help="minimum aligned informative sites to accept a type call "
-                          f"[default: {cg.MIN_INFORMATIVE_SITES} or $CALICITYPER_MIN_SITES]")
+                     help="minimum aligned informative sites for both regions "
+                          "[default: 170 RdRp / 200 VP1, or $CALICITYPER_MIN_SITES]")
     adv.add_argument("--min-sites-orf1", type=int, default=None, metavar="N",
-                     help="minimum aligned informative sites for ORF1/RdRp only (overrides --min-sites / --preset)")
+                     help="minimum aligned informative sites for ORF1/RdRp only [default: 170]")
     adv.add_argument("--min-sites-orf2", type=int, default=None, metavar="N",
-                     help="minimum aligned informative sites for ORF2/VP1 only (overrides --min-sites / --preset)")
+                     help="minimum aligned informative sites for ORF2/VP1 only [default: 200]")
     adv.add_argument("--novel-distance", choices=["ml", "nj", "p"], default=None,
                      help="distance measure for putative-novel screening: ml, nj, or p [default: ml]")
     adv.add_argument("--fast-novel", action="store_true",
@@ -259,14 +263,14 @@ def _add_novel_args(p):
     p.add_argument("--version", action="version", version=__version__)
     adv = p.add_argument_group("advanced (affect correctness/reproducibility; prefer CLI flags over env vars)")
     adv.add_argument("--preset", choices=sorted(cg.PRESETS), default=None,
-                     help="amplicon threshold preset: 'polcap' sets --min-sites-orf1 170 --min-sites-orf2 250")
+                     help="threshold preset: 'default' (170 nt RdRp / 200 nt VP1), 'polcap' (170/250) or 'strict' (300/300)")
     adv.add_argument("--min-sites", type=int, default=None, metavar="N",
-                     help="minimum aligned informative sites to accept a type call "
-                          f"[default: {cg.MIN_INFORMATIVE_SITES} or $CALICITYPER_MIN_SITES]")
+                     help="minimum aligned informative sites for both regions "
+                          "[default: 170 RdRp / 200 VP1, or $CALICITYPER_MIN_SITES]")
     adv.add_argument("--min-sites-orf1", type=int, default=None, metavar="N",
-                     help="minimum aligned informative sites for ORF1/RdRp only")
+                     help="minimum aligned informative sites for ORF1/RdRp only [default: 170]")
     adv.add_argument("--min-sites-orf2", type=int, default=None, metavar="N",
-                     help="minimum aligned informative sites for ORF2/VP1 only")
+                     help="minimum aligned informative sites for ORF2/VP1 only [default: 200]")
     adv.add_argument("--novel-distance", choices=["ml", "nj", "p"], default=None,
                      help="distance measure for putative-novel screening: ml, nj, or p [default: ml]")
     adv.add_argument("--fast-novel", action="store_true",

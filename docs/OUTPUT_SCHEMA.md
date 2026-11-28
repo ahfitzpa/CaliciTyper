@@ -92,7 +92,7 @@ Schema: `calicityper.type.report` v1.0
   "generated": "<ISO8601 UTC>",
   "n_queries": <int>,
   "reference_set": { "doi": "...", "reference_set_version": "...", "manifest_sha256": "...", ... },
-  "parameters": { "input": "...", "bootstraps": 100, "min_support": 70.0, "min_sites": 300, "novel_distance": "ml", "typeable_groups": ["GI","GII"], "rivm_window_mode": false, "threads": 1, "seed": 1, ... },
+  "parameters": { "input": "...", "bootstraps": 100, "min_support": 70.0, "min_sites": 200, "min_sites_orf1": 170, "min_sites_orf2": 200, "novel_distance": "ml", "typeable_groups": ["GI","GII"], "rivm_window_mode": false, "threads": 1, "seed": 1, ... },
   "results": [ { /* per-query record; same fields as TSV plus structured runners */ } ]
 }
 ```
