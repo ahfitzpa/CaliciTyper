@@ -112,6 +112,23 @@ def test_polcap_preset_and_region_specific_min_sites():
 
     orig = (cg.MIN_INFORMATIVE_SITES, cg.MIN_INFORMATIVE_SITES_ORF1, cg.MIN_INFORMATIVE_SITES_ORF2)
     try:
+        # Region-specific defaults: 170 nt RdRp / 200 nt VP1
+        assert cg.min_sites_for("orf1") == 170
+        assert cg.min_sites_for("orf2") == 200
+
+        # --min-sites overrides both regions
+        ns_all = argparse.Namespace(preset=None, min_sites=300, min_sites_orf1=None, min_sites_orf2=None)
+        cli._apply_runtime_overrides(ns_all)
+        assert cg.min_sites_for("orf1") == 300
+        assert cg.min_sites_for("orf2") == 300
+
+        # --preset strict sets 300/300
+        ns_strict = argparse.Namespace(preset="strict", min_sites=None, min_sites_orf1=None, min_sites_orf2=None)
+        cli._apply_runtime_overrides(ns_strict)
+        assert cg.min_sites_for("orf1") == 300
+        assert cg.min_sites_for("orf2") == 300
+
+        # --preset polcap sets 170/250
         ns = argparse.Namespace(preset="polcap", min_sites=None, min_sites_orf1=None, min_sites_orf2=None)
         cli._apply_runtime_overrides(ns)
         assert cg.min_sites_for("orf1") == 170

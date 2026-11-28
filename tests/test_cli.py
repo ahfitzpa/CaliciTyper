@@ -360,16 +360,10 @@ def test_rivm_windows_resolve_to_the_published_lengths():
 
 @needs_tools
 def test_short_input_is_typed_but_not_accepted(tmp_path):
-    """150 nt is below the validated range, so the type is reported and the
-    acceptance column says why it should not be relied on.
-
-    The old behaviour rejected anything under 172 nt outright, on the grounds
-    that no RIVM window could be covered. The truncation harness measured that
-    assumption and it was wrong: 100-171 nt typed at 96-100% precision, so the
-    sequence is informative, just below the 300-site mark where leave-one-out
-    F1 reaches 97%."""
+    """150 nt is below the 170 nt RdRp default, so the type is reported and the
+    acceptance column says why it should not be relied on."""
     from calicityper import config as cg
-    assert cg.MIN_INPUT_NT == 100 and cg.MIN_INFORMATIVE_SITES == 300
+    assert cg.MIN_INPUT_NT == 100 and cg.min_sites_for("orf1") == 170 and cg.min_sites_for("orf2") == 200
     ref = reference_genomes(1)[0]
     q = tmp_path / "short.fa"
     SeqIO.write([ref[5200:5350]], q, "fasta")       # 150 nt, inside RdRp
@@ -377,7 +371,7 @@ def test_short_input_is_typed_but_not_accepted(tmp_path):
     assert r["genogroup"] == "GI", r
     assert r["orf1_type"] not in ("", "unassigned"), r      # the call is still shown
     assert r["orf1_accepted"].startswith("rejected"), r["orf1_accepted"]
-    assert "300" in r["orf1_accepted"], r["orf1_accepted"]
+    assert "170" in r["orf1_accepted"], r["orf1_accepted"]
 
 
 @needs_tools
