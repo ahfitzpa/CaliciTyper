@@ -654,7 +654,15 @@ def analyse_query(aln, query, hits, cfg, metadata, cmap=None):
         }
         score = score_event(comps, cfg)
         status = assign_status(len(methods), phylo["score"], distinct, cfg)
-        notes = "; ".join(x for x in (phylo.get("note", ""), amb, dnote) if x)
+        recomb_methods = {h.method for h, role in c["hits"] if role == "recombinant"}
+        parent_only_methods = {h.method for h, role in c["hits"] if role == "parent"} - recomb_methods
+        parental_role_warning = bool(parent_only_methods) and (len(parent_only_methods) > len(recomb_methods))
+        pwarn_note = (
+            "parental_role_warning: query appeared primarily as a parent across supporting methods; "
+            "verify breakpoint directionality via flanking ML phylogenies"
+            if parental_role_warning else ""
+        )
+        notes = "; ".join(x for x in (phylo.get("note", ""), amb, dnote, pwarn_note) if x)
 
         events.append({
             "event_id": f"event_{n}",
@@ -667,6 +675,7 @@ def analyse_query(aln, query, hits, cfg, metadata, cmap=None):
             "candidate_major_parent_id": major,
             "candidate_minor_parent_id": minor,
             "parental_distinctness": distinct,
+            "parental_role_warning": parental_role_warning,
             "phylogenetic_support": phylo["label"],
             "phylogenetic_detail": phylo,
             "breakpoint_consistency": comps["breakpoint_consistency"],

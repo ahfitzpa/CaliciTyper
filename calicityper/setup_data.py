@@ -186,15 +186,65 @@ def default_data_dir(version=None):
     return Path(base) / "calicityper" / f"reference-{v}"
 
 
+def rebuild_manifest(data_dir, version=None):
+    """Build and write a checksum-verified reference_manifest.json for a custom data_dir."""
+    data_dir = Path(data_dir)
+    if not data_dir.is_dir():
+        print(f"data directory not found: {data_dir}", file=sys.stderr)
+        return 1
+    sums = {}
+    for top in sorted(ALLOWED_TOP - {"reference_manifest.json"}):
+        p = data_dir / top
+        if p.is_file():
+            sums[top] = sha256_16(p)
+        elif p.is_dir():
+            for f in sorted(p.rglob("*")):
+                if f.is_file() and f.suffix != ".npz" and not f.name.startswith("."):
+                    rel = f.relative_to(data_dir).as_posix()
+                    sums[rel] = sha256_16(f)
+    if not sums:
+        print(f"no reference artefacts found under {data_dir}", file=sys.stderr)
+        return 1
+    base_ver = ""
+    try:
+        base_ver = load_manifest().get("reference_set_version", "")
+    except FileNotFoundError:
+        pass
+    custom_ver = version or (f"{base_ver}+custom" if base_ver else "custom")
+    manifest = {
+        "reference_set_version": custom_ver,
+        "custom": True,
+        "base_reference_set_version": base_ver,
+        "doi": "",
+        "download_url": "",
+        "n_artefacts": len(sums),
+        "sha256_16": sums,
+    }
+    from . import provenance as prov
+    dest = data_dir / "reference_manifest.json"
+    prov.atomic_write_text(dest, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()
+    print(f"wrote custom manifest ({len(sums)} artefacts, version {custom_ver}) to {dest}")
+    print(f"manifest_sha256: {digest}")
+    print(f"use with: CALICITYPER_DATA={data_dir} calicityper type ...")
+    return 0
+
+
 def main(args):
-    m = load_manifest(args.manifest)
     data_dir = Path(args.data_dir) if args.data_dir else (
         cg.DATA if args.in_package else default_data_dir())
+    if getattr(args, "rebuild_manifest", False):
+        return rebuild_manifest(data_dir, version=getattr(args, "custom_version", None))
     if args.verify_only:
+        local_manifest = data_dir / "reference_manifest.json"
+        m_path = args.manifest or (local_manifest if local_manifest.exists() else None)
+        m = load_manifest(m_path)
         ok, problems = verify(data_dir, m)
         for p in problems[:20]:
             print(f"  {p}")
         return 0 if ok else 1
+    m = load_manifest(args.manifest)
     source = args.source or m.get("download_url")
     if not source:
         print("no source given and the manifest has no download_url.\n"
