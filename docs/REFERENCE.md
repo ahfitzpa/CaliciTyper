@@ -183,7 +183,7 @@ CALICITYPER_DATA=/shared/calicityper-ref calicityper type contigs.fasta -o typed
 ## Recombination analysis details
 
 ### Status labels
-Typical labels include `none`, `weak`/`possible`/`likely`/`strong` (evidence-weighted status-first monotonic ladder), and `insufficient_sequence`, `not_assessed`, or `failed` depending on QC/tool availability. One method alone never reaches `likely` or `strong`; short (`<5,000 nt`), low-information (`<500` parsimony-informative sites), or ambiguous (`>5%` N) inputs return `insufficient_sequence` rather than forced calls.
+Typical labels include `none`, `weak`/`possible`/`likely`/`strong` (categorical multi-method ladder), and `insufficient_sequence`, `not_assessed`, or `failed` depending on QC/tool availability. One method alone never reaches `likely` or `strong`; short (`<5,000 nt`), low-information (`<500` parsimony-informative sites), or ambiguous (`>5%` N) inputs return `insufficient_sequence`. Whenever supporting OpenRDP hits name the query primarily in a parental role rather than as the recombinant, CaliciTyper sets `parental_role_warning: true` in JSON and appends a `parental_role_warning` note in `recomb.tsv`, prompting users to verify breakpoint directionality via flanking ML trees.
 
 ### Scoring components (configurable)
 Default evidence weighting combines method support, phylogenetic/segment support, breakpoint consistency, parental distinctness, and biological plausibility. See [`../calicityper/recomb_config.py`](../calicityper/recomb_config.py) and `--config`.
@@ -227,7 +227,18 @@ export CALICITYPER_DATA=/shared/calicityper-ref
 
 - `calicityper setup` downloads/verifies (or installs from local `--source`) and refuses mismatched data (checksums/manifest mismatch protection).
 - **Offline/air-gapped/cluster:** obtain the correct manifest-matching archive out-of-band, install once to shared storage, `--verify-only`, and set `CALICITYPER_DATA` in jobs.
-- Reference manifest: `calicityper/data/reference_manifest.json` (version/DOI/source/checksums metadata). Installed set identity/provenance should be recorded with run outputs for auditability.
+- Reference manifest: `calicityper/data/reference_manifest.json` (version/DOI/source/checksums metadata). Installed set identity/provenance is stamped automatically into every `<out>.provenance.json`.
+
+### Extending the reference bundle safely (custom/private references)
+To add newly published or private surveillance references without modifying the official `v0.8.1` bundle:
+1. Copy the verified reference directory to a new location (`cp -r <ref_dir> /shared/calicityper-custom`).
+2. Append your vetted sequences to the relevant `.aln`/`.orf` alignment (re-aligning with MAFFT and rebuilding the BLASTn database with `makeblastdb` if whole-genome references were added).
+3. Sign the custom directory with a local checksum manifest:
+   ```bash
+   calicityper setup --rebuild-manifest --data-dir /shared/calicityper-custom --custom-version 0.8.1+local
+   calicityper setup --verify-only --data-dir /shared/calicityper-custom
+   ```
+4. Point runs at the custom directory with `CALICITYPER_DATA=/shared/calicityper-custom`. CaliciTyper automatically reads `/shared/calicityper-custom/reference_manifest.json`, sets `"custom_bundle": true`, and stamps its distinct SHA-256 hash into `<out>.provenance.json` so custom-database runs can never be confused with official `v0.8.1` runs. When benchmarking, exclude any added accessions from evaluation sets to avoid reference leakage.
 
 ---
 

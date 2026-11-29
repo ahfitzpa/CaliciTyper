@@ -111,13 +111,21 @@ def runtime_environment() -> dict[str, Any]:
 def _manifest_path(manifest_path: str | Path | None = None) -> Path:
     if manifest_path:
         return Path(manifest_path)
+    active = Path(cg.DATA) / "reference_manifest.json"
+    if active.exists():
+        return active
     return Path(__file__).resolve().parent / "data" / "reference_manifest.json"
 
 
 def reference_set_info(manifest_path: str | Path | None = None) -> dict[str, Any]:
-    """Return reference-set identity/provenance from the shipped manifest."""
+    """Return reference-set identity/provenance from the active manifest."""
     path = _manifest_path(manifest_path)
-    info: dict[str, Any] = {"manifest_path": str(path), "available": False}
+    pkg_manifest = (Path(__file__).resolve().parent / "data" / "reference_manifest.json").resolve()
+    info: dict[str, Any] = {
+        "manifest_path": str(path),
+        "data_dir": str(cg.DATA),
+        "available": False,
+    }
     if not path.exists():
         return info
     try:
@@ -128,6 +136,7 @@ def reference_set_info(manifest_path: str | Path | None = None) -> dict[str, Any
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
     info.update({
         "available": True,
+        "custom_bundle": bool(manifest.get("custom", False) or path.resolve() != pkg_manifest),
         "doi": manifest.get("doi", ""),
         "reference_set_version": manifest.get("reference_set_version", ""),
         "download_url": manifest.get("download_url", ""),

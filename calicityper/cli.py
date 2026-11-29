@@ -338,12 +338,17 @@ def _add_setup_args(p):
     p.add_argument("--manifest", help="alternative reference_manifest.json")
     p.add_argument("--verify-only", action="store_true",
                    help="verify an existing data directory against the manifest and exit")
+    p.add_argument("--rebuild-manifest", action="store_true",
+                   help="sign a copied/extended custom reference directory by writing a local reference_manifest.json")
+    p.add_argument("--custom-version", default=None,
+                   help="version label recorded in reference_manifest.json when using --rebuild-manifest")
     p.add_argument("--force", action="store_true", help="replace/reinstall even if data appears present")
     p.epilog = (
         "Examples:\n"
         "  calicityper setup\n"
         "  calicityper setup --verify-only\n"
-        "  calicityper setup --source /shared/ref.tar.gz --data-dir /shared/calicityper-ref\n\n"
+        "  calicityper setup --source /shared/ref.tar.gz --data-dir /shared/calicityper-ref\n"
+        "  calicityper setup --rebuild-manifest --data-dir /shared/custom-ref --custom-version 0.8.1+local\n\n"
         "Offline/cluster: install once from a local manifest-matching archive, verify, then set CALICITYPER_DATA."
     )
     return p
