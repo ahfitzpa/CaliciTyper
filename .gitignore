@@ -1,15 +1,15 @@
+# Python / packaging artifacts
 __pycache__/
+*.py[cod]
 *.egg-info/
-*.pyc
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 build/
 dist/
 *.whl
-results/*.log
-# working output; the curated set is copied to analysis/benchmark_outputs/.
-# The comment must be on its own line: git has no trailing comments, so
-# "results/  # ..." was one literal pattern that matched nothing and left
-# every run's output showing as untracked.
+
+# Local run outputs and validation inputs/outputs
 results/
 docs/figures/
 rivm_test_set.fasta
@@ -20,15 +20,11 @@ missing_accessions.txt
 recomb_out/
 aligned.fasta
 
-# brand asset bundle as delivered; its contents live in assets/
+# Release / deposit staging and archives
 *.zip
-# Deposit staging: the archives are built, not stored, but the prose that
-# describes the deposit is written once and belongs in git.
-zenodo/*
-!zenodo/DESCRIPTION.txt
-!zenodo/UPLOAD_NOTES.md
+zenodo/
 
-# Reference set distributed via Zenodo (doi:10.5281/zenodo.24354774), fetched by `calicityper setup`.
+# Reference set distributed separately and fetched by `calicityper setup`
 calicityper/data/database/
 calicityper/data/reference_sequences_RdRp/
 calicityper/data/reference_sequences_VP1/
@@ -40,12 +36,11 @@ calicityper/data/.cache/
 containers/cache/*
 !containers/cache/.gitkeep
 
-# Apptainer images and SLURM build logs
+# Apptainer images and job logs
 *.sif
 containers/*.sif
 logs/
 
-
-
-
-
+# OS / editor noise
+.DS_Store
+Thumbs.db

@@ -19,8 +19,8 @@ Because 18 records carry their own annotation, the mapping error is measurable:
 boundaries. Read that number before trusting the rest.
 
     python scripts/extract_sapovirus_regions.py \\
-        --genbank ~/scratch/calicityper_runs/sapovirus_build/sapovirus.gb \\
-        --out-dir ~/scratch/calicityper_runs/sapovirus_build/regions
+        --genbank path/to/sapovirus.gb \\
+        --out-dir path/to/regions
 """
 from __future__ import annotations
 

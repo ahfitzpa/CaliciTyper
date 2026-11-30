@@ -4,7 +4,7 @@ machine-readable CSV of unique accessions with VP1 and/or RdRp (P-type)
 designations and pairwise distance ranges.
 
 Usage:
-    python3 convert_sapovirus_table.py \
+    python3 scripts/third_party/convert_sapovirus_table.py \
         --input validation/12864_2024_11048_MOESM1_ESM.xlsx \
         --output validation/zhao_supplement_independent_parse.csv
 """
