@@ -1,5 +1,4 @@
 #!/bin/bash
-
 #SBATCH --job-name=cal_build
 #SBATCH --output=logs/build_%j.log
 #SBATCH --error=logs/build_%j.err
@@ -12,12 +11,12 @@ set -uo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"
 mkdir -p logs containers/cache
 
-module purge
-module load apptainer/1.3.4-gcc-11.5.0-ojp6nts
+# Load your site's Apptainer/Singularity module if required, e.g.:
+# module load apptainer
 
-SCRATCH_TMP="${TMPDIR:-/scratch/${USER}/tmp}"
-export APPTAINER_TMPDIR="${SCRATCH_TMP}/apptainer-${SLURM_JOB_ID:-$$}"
-export APPTAINER_CACHEDIR="/scratch/${USER}/tmp/apptainer-cache"
+BUILD_TMP="${TMPDIR:-/tmp}"
+export APPTAINER_TMPDIR="${APPTAINER_TMPDIR:-${BUILD_TMP}/apptainer-${SLURM_JOB_ID:-$$}}"
+export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-${BUILD_TMP}/apptainer-cache-${USER}}"
 mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
 trap 'rm -rf "$APPTAINER_TMPDIR"' EXIT
 

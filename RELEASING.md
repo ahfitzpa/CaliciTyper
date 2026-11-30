@@ -82,7 +82,7 @@ the contents are right. Note the sha256 it prints.
 browser file picker, so the file has to be local:
 
 ```bash
-scp <user>@<cluster>:~/scratch/calicityper/zenodo/calicityper-reference-X.Y.Z.tar.gz .
+scp <user>@<cluster>:<calicityper-repo>/zenodo/calicityper-reference-X.Y.Z.tar.gz .
 shasum -a 256 calicityper-reference-X.Y.Z.tar.gz   # must match step 1
 ```
 

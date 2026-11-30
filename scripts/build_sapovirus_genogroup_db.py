@@ -32,7 +32,7 @@ shared, so their checksums change: re-run the manifest build afterwards, and
 the Zenodo archive has to be re-deposited before release.
 
     python scripts/build_sapovirus_genogroup_db.py \\
-        --genbank ~/scratch/calicityper_runs/sapovirus_build/sapovirus.gb [--apply]
+        --genbank path/to/sapovirus.gb [--apply]
 """
 from __future__ import annotations
 
