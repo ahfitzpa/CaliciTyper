@@ -66,13 +66,6 @@ def _apply_runtime_overrides(a):
         cg.MIN_INFORMATIVE_SITES = a.min_sites
         cg.MIN_INFORMATIVE_SITES_ORF1 = a.min_sites
         cg.MIN_INFORMATIVE_SITES_ORF2 = a.min_sites
-    preset = getattr(a, "preset", None)
-    if preset is not None:
-        cfg = cg.PRESETS.get(preset, {})
-        if "min_sites_orf1" in cfg:
-            cg.MIN_INFORMATIVE_SITES_ORF1 = cfg["min_sites_orf1"]
-        if "min_sites_orf2" in cfg:
-            cg.MIN_INFORMATIVE_SITES_ORF2 = cfg["min_sites_orf2"]
     if getattr(a, "min_sites_orf1", None) is not None:
         cg.MIN_INFORMATIVE_SITES_ORF1 = a.min_sites_orf1
     if getattr(a, "min_sites_orf2", None) is not None:
@@ -208,9 +201,6 @@ def _add_type_args(p):
     p.add_argument("--screen-all", action="store_true",
                    help="run putative-novel screening on every call (default: only calls not accepted by bootstrap)")
     adv = p.add_argument_group("advanced (affect correctness/reproducibility; prefer CLI flags over env vars)")
-    adv.add_argument("--preset", choices=sorted(cg.PRESETS), default=None,
-                     help="threshold preset: 'default' (170 nt RdRp / 200 nt VP1), 'polcap' (170/250) "
-                          "or 'strict' (300/300 for assembled contigs)")
     adv.add_argument("--min-sites", type=int, default=None, metavar="N",
                      help="minimum aligned informative sites for both regions "
                           "[default: 170 RdRp / 200 VP1, or $CALICITYPER_MIN_SITES]")
@@ -262,8 +252,6 @@ def _add_novel_args(p):
     p.add_argument("--seed", type=int, default=1, help="random seed for reproducibility [default: 1]")
     p.add_argument("--version", action="version", version=__version__)
     adv = p.add_argument_group("advanced (affect correctness/reproducibility; prefer CLI flags over env vars)")
-    adv.add_argument("--preset", choices=sorted(cg.PRESETS), default=None,
-                     help="threshold preset: 'default' (170 nt RdRp / 200 nt VP1), 'polcap' (170/250) or 'strict' (300/300)")
     adv.add_argument("--min-sites", type=int, default=None, metavar="N",
                      help="minimum aligned informative sites for both regions "
                           "[default: 170 RdRp / 200 VP1, or $CALICITYPER_MIN_SITES]")
@@ -1082,7 +1070,6 @@ def _type_meta(a, command="type"):
                 max_refs_per_type=a.max_refs_per_type, seed=a.seed, input=a.fasta,
                 input_sha256=provenance.file_sha256(a.fasta),
                 external_tools=provenance.external_tool_versions(("blastn", "mafft")),
-                preset=getattr(a, "preset", None),
                 min_sites=cg.MIN_INFORMATIVE_SITES,
                 min_sites_orf1=cg.min_sites_for("orf1"),
                 min_sites_orf2=cg.min_sites_for("orf2"),
