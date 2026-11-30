@@ -106,7 +106,7 @@ def test_cli_and_typing_do_not_eagerly_import_pandas():
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def test_polcap_preset_and_region_specific_min_sites():
+def test_region_specific_min_sites_defaults_and_overrides():
     import argparse
     from calicityper import cli, config as cg, typing as ty
 
@@ -117,20 +117,14 @@ def test_polcap_preset_and_region_specific_min_sites():
         assert cg.min_sites_for("orf2") == 200
 
         # --min-sites overrides both regions
-        ns_all = argparse.Namespace(preset=None, min_sites=300, min_sites_orf1=None, min_sites_orf2=None)
+        ns_all = argparse.Namespace(min_sites=250, min_sites_orf1=None, min_sites_orf2=None)
         cli._apply_runtime_overrides(ns_all)
-        assert cg.min_sites_for("orf1") == 300
-        assert cg.min_sites_for("orf2") == 300
+        assert cg.min_sites_for("orf1") == 250
+        assert cg.min_sites_for("orf2") == 250
 
-        # --preset strict sets 300/300
-        ns_strict = argparse.Namespace(preset="strict", min_sites=None, min_sites_orf1=None, min_sites_orf2=None)
-        cli._apply_runtime_overrides(ns_strict)
-        assert cg.min_sites_for("orf1") == 300
-        assert cg.min_sites_for("orf2") == 300
-
-        # --preset polcap sets 170/250
-        ns = argparse.Namespace(preset="polcap", min_sites=None, min_sites_orf1=None, min_sites_orf2=None)
-        cli._apply_runtime_overrides(ns)
+        # Explicit region-specific overrides
+        ns_reg = argparse.Namespace(min_sites=None, min_sites_orf1=170, min_sites_orf2=250)
+        cli._apply_runtime_overrides(ns_reg)
         assert cg.min_sites_for("orf1") == 170
         assert cg.min_sites_for("orf2") == 250
 
@@ -140,8 +134,8 @@ def test_polcap_preset_and_region_specific_min_sites():
         assert row["orf1_accepted"] == "accepted"
         assert row["orf2_accepted"].startswith("rejected:") and "< 250" in row["orf2_accepted"]
 
-        # Explicit --min-sites-orf1 overrides preset
-        ns2 = argparse.Namespace(preset="polcap", min_sites=None, min_sites_orf1=190, min_sites_orf2=None)
+        # Explicit --min-sites-orf1 overrides --min-sites
+        ns2 = argparse.Namespace(min_sites=250, min_sites_orf1=190, min_sites_orf2=None)
         cli._apply_runtime_overrides(ns2)
         assert cg.min_sites_for("orf1") == 190
         assert cg.min_sites_for("orf2") == 250

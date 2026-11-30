@@ -43,7 +43,6 @@ def test_runtime_overrides_restores_module_globals(tmp_path: Path):
 
     rc = cli.main([
         "type", str(fa), "-o", str(out),
-        "--preset", "polcap",
         "--min-sites", "123",
         "--no-type-sapovirus",
         "--novel-distance", "p",

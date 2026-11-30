@@ -91,11 +91,6 @@ MIN_INFORMATIVE_SITES_ORF2 = (
     if os.environ.get("CALICITYPER_MIN_SITES_ORF2")
     else (int(_ENV_MIN_SITES) if _ENV_MIN_SITES else 200)
 )
-PRESETS = {
-    "default": {"min_sites_orf1": 170, "min_sites_orf2": 200},
-    "polcap": {"min_sites_orf1": 170, "min_sites_orf2": 250},
-    "strict": {"min_sites_orf1": 300, "min_sites_orf2": 300},
-}
 
 
 def min_sites_for(region):
