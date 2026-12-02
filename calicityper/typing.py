@@ -1,4 +1,4 @@
-"""Typing pipeline: BLAST genogroup -> region check (>=100 nt) -> ClustalW profile alignment -> NJ + bootstrap."""
+"""Typing pipeline: BLAST genogroup -> region check (>=100 nt) -> MAFFT profile alignment (--addfragments --keeplength) -> NJ + bootstrap."""
 import csv, math, os, subprocess, tempfile
 from functools import lru_cache
 import numpy as np
@@ -249,6 +249,17 @@ def invalid_characters(seq):
     return sorted(set(str(seq).upper()) - NUCLEOTIDES)
 
 
+_UNAMBIGUOUS_BASES = frozenset("ACGTUacgtu")
+
+
+def count_unambiguous_bases(seq) -> int:
+    """Count unambiguous nucleotide bases (A, C, G, T, U; case-insensitive).
+
+    Excludes gaps ('-'), 'N'/'n', and all IUPAC ambiguity codes (R, Y, S, W, K, M, B, D, H, V).
+    """
+    return sum(1 for ch in str(seq) if ch in _UNAMBIGUOUS_BASES)
+
+
 def plan_query(rec_id, seq, hit):
     """Decide what to do with one query. Returns (row, jobs) where jobs = [(region, group, oriented_seq)]."""
     row = dict(query=rec_id, genogroup="unassigned", orf1_type="", orf1_support="", orf1_runners="",
@@ -261,9 +272,9 @@ def plan_query(rec_id, seq, hit):
         shown = "".join(bad[:10]) + ("..." if len(bad) > 10 else "")
         row["note"] = f"not typed: sequence contains non-nucleotide characters ({shown!r}); check the FASTA is well formed"
         return row, []
-    ungapped = len(str(seq).replace("-", "").replace("N", ""))
+    ungapped = count_unambiguous_bases(seq)
     if ungapped < cg.MIN_INPUT_NT:
-        row["note"] = (f"rejected: {ungapped} nt of sequence is shorter than the shortest "
+        row["note"] = (f"rejected: {ungapped} unambiguous nt of sequence is shorter than the shortest "
                        f"RIVM typing window ({cg.MIN_INPUT_NT} nt), so no window can be covered")
         return row, []
     if hit is None:

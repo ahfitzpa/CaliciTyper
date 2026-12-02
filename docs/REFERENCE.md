@@ -29,7 +29,7 @@ This document contains detailed usage, methods, outputs, configuration, and vali
 | Putative novel ORF1/ORF2 type screening | Norovirus ORF1/ORF2 + sapovirus VP1 (`type` screening fields, `novel`) | **Screening / tentative** | Norovirus 2×SD patristic screen and sapovirus VP1 cut-off novelty; flags are not genotype designations. **Sapovirus RdRp novelty screening is not implemented** (`not_assessable`). |
 | Recombination detection/scoring | Norovirus, sapovirus (alignment-based) | **Working with caveats** | Evidence-weighted results across 7 OpenRDP scanners; depends on alignment quality, sequence length/informative sites, and external OpenRDP (`numpy<2` env or Apptainer container). |
 | Sapovirus dual genotyping (`VP1` + `RdRp`) | Multi-genogroup (Zhao et al. 2024 scheme) | **On by default, benchmarked** | Nucleotide p-distance cut-offs (`VP1 < 0.161/0.503`; `RdRp < 0.266/0.531`) with 95% Wilson CI and second-type distance margin. RdRp novelty screening is not implemented, so P-types are provisional. |
-| GII.4 antigenic-site profiling (`antigenic`) | Norovirus GII VP1 | **Annotation only** | Reports site substitutions, BLOSUM62 `site_radicality` (substitution-score summary, not antigenic distance), and `sequence_antigenic_alert`. Must NOT be used to infer immune escape or vaccine relevance without experimental evidence. |
+| GII.4 antigenic-site profiling (`antigenic`) | Norovirus **GII.4** VP1 | **Annotation only** | Reports site substitutions, BLOSUM62 `site_radicality` (substitution-score summary, not antigenic distance), and `sequence_antigenic_alert`. Non-GII.4 inputs (including other GII genotypes such as GII.17) are refused by default unless `--skip-input-check` is passed. Must NOT be used to infer immune escape or vaccine relevance without experimental evidence. |
 | FASTQ / raw-read typing | — | **Unsupported** | Assemble/cluster first; input must be FASTA contigs/genomes. |
 
 **Capability/status terms used in outputs/docs:** validated/supported, detected/not validated, screened/tentative, annotation only, not implemented, working with caveats.
@@ -71,7 +71,7 @@ Assign genogroup and norovirus GI/GII ORF1/ORF2 types (validated scope). Other n
 
 Common options:
 - `-o, --out PATH|-` TSV output (default stdout)
-- `--threads N`, `--seed N`, `--bootstraps N`, `--min-support PCT`, `--max-refs-per-type N`
+- `--threads N`, `--seed N`, `--bootstraps N`, `--min-support PCT`, `--max-refs-per-type N` (closest `N` references per type to each query; `0` = unlimited, default `2`)
 - Reports: `--report PREFIX`, `--json PATH`, `--md PATH`, `--html PATH`, `--report-max-panels N`, `--no-tree`, `--html-cdn`
 - Screening: `--screen-all` (screen every call, not only unaccepted calls)
 - Advanced (correctness/reproducibility; prefer CLI flags over env vars): `--min-sites N`, `--novel-distance {ml,nj,p}`, `--type-all-groups/--no-type-all-groups`, `--rivm-window-mode/--no-rivm-window-mode`
@@ -105,7 +105,7 @@ Common options:
 - `-o, --output DIR` (default `recomb_out`)
 - `--virus {norovirus,sapovirus}`, `--reference-metadata PATH`, `--config PATH`
 - Method/threshold controls: `--methods ...`, `--min-length`, `--pvalue-threshold`, `--max-breakpoint-distance`
-- Runtime/reporting: `--threads N` (MAFFT step when `--input`), `--skip-rdp`, `--skip-gard`, `--no-segment-trees`, `--dry-run`, `--verbose`
+- Runtime/reporting: `--threads N` (MAFFT step when `--input`), `--skip-rdp`, `--skip-gard`, `--no-segment-trees` (skip bootstrapped flanking nearest-neighbour TN93 segment-support checks), `--dry-run`, `--verbose`
 
 **Examples**
 ```bash
@@ -141,10 +141,10 @@ CALICITYPER_DATA=/shared/calicityper-ref calicityper type contigs.fasta -o typed
 ## Method details
 
 ### Typing pipeline (`type`)
-1. **Genogroup detection:** BLAST against bundled whole-genome/genogroup reference database.
+1. **Genogroup detection:** Inputs with `<100` unambiguous bases (`A/C/G/T/U`, excluding gaps, `N`/`n`, and IUPAC ambiguity codes) or non-IUPAC characters are rejected before BLASTn; valid queries are screened against the bundled whole-genome/genogroup BLAST database.
 2. **Region selection/planning:** regions typed only when BLAST hit overlaps annotated ORF1/ORF2 sufficiently (subject to implementation thresholds and QC).
 3. **Alignment:** query cropped/oriented and added to pre-aligned references with MAFFT (`--addfragments --6merpair --keeplength`) so reference columns remain fixed.
-4. **Tree and bootstrap:** distance/NJ-based assignment with bootstrap replicates; support and acceptance criteria determine reported/accepted calls.
+4. **Tree and bootstrap:** TN93 distance + neighbour-joining assignment with bootstrap replicates; when `--max-refs-per-type N` (`N > 0`, default `2`) is set, the `N` references per type closest to each query by pairwise overlap p-distance are selected (pass `0` for unlimited). Support and acceptance criteria determine reported/accepted calls.
 5. **Putative-novel screening:** 2×SD criterion (Chhabra et al. 2019) applied as a tentative screen (by default focused on unaccepted calls in `type`; configurable).
 
 ### Putative-novel screen
@@ -154,7 +154,8 @@ CALICITYPER_DATA=/shared/calicityper-ref calicityper type contigs.fasta -o typed
 - Flags are **putative/screening** results, not genotype designations.
 
 ### Recombination
-- Sanitizes/validates alignment, runs available scanners (OpenRDP when configured/available), clusters breakpoint evidence, infers candidate parents, evaluates segment/phylogenetic support where enabled, scores evidence components, and assigns status/confidence.
+- Sanitizes/validates alignment, runs available scanners (OpenRDP when configured/available), clusters breakpoint evidence, infers candidate parents, evaluates bootstrapped flanking nearest-neighbour TN93 segment support (`segment_support()`, controlled by `build_segment_trees` / `--no-segment-trees`), scores evidence components, and assigns status/confidence.
+- `parental_distinctness` is normalized as `min(1.0, TN93(major_parent, minor_parent) / 0.10)`; the `strong` distinct-parents gate (`parental_distinctness >= 0.5`) therefore requires pairwise TN93 divergence `>= 0.05` (5%) between candidate parents.
 - Uses a virus-specific genome model (`--virus norovirus|sapovirus`) for biological plausibility/junction interpretation.
 - Can return `insufficient_sequence`/non-recombinant/borderline/recombinant outcomes depending on evidence and QC.
 
@@ -175,8 +176,8 @@ CALICITYPER_DATA=/shared/calicityper-ref calicityper type contigs.fasta -o typed
 |---|---|---|
 | **Mixed infections / coinfections** | CaliciTyper types assembled consensus FASTA contigs, not raw reads. A chimeric or consensus-collapsed mixed infection may show elevated IUPAC ambiguity codes (masked pairwise, lowering comparable sites and bootstrap support) or conflicting `ORF1`/`ORF2` calls (`dual_type_discordant`). | Deconvolve haplotypes or run read-level classifiers (e.g. `NorotyperII`, `MGtree`) upstream before passing consensus contigs to CaliciTyper. |
 | **Recombinant genomes** | `type` classifies `ORF1` (RdRp) and `ORF2` (VP1) independently and emits dual notation (`Genotype[P-type]`), flagging inter-genogroup incongruence in `dual_type_discordant`. `recomb` tests aligned whole/near-complete genomes (`>=5,000 nt`) across 7 OpenRDP scanners and genus-specific hotspot models. | Verify discordant dual types or suspected intra-genogroup recombinants with `calicityper recomb` and independent flanking-region phylogenies. |
-| **Low-coverage / short amplicons** | Inputs `<100` unambiguous nt are rejected before BLASTn. For norovirus, alignments with `<100` informative columns return `unassigned`; fragments below the default `170 nt` RdRp / `200 nt` VP1 thresholds emit the best candidate marked `rejected`. For sapovirus, no default coverage floor is enforced (`>=100` aligned sites and `>=50` comparable bases still required), and `orf{1,2}_distance_ci` widens automatically to flag cut-off uncertainty. | Inspect `*_sites`, `*_accepted`, `*_distance_ci`, and `gii4_window_cov`; do not call GII.4 variants from Region C alone when `gii4_window_cov` is low. |
-| **Sequences containing ambiguous bases (IUPAC `N`, `R`, `Y`, etc.)** | Non-`ACGT` IUPAC codes are accepted by input validation (non-IUPAC characters are rejected cleanly without crashing other batch entries), mapped to a masked state, and excluded pairwise from TN93 distances, p-distances, and identity denominators. In `recomb`, IUPAC codes are masked to `N` and recorded in provenance; queries exceeding `5%` ambiguous bases return `insufficient_sequence`. | Check `*_sites` (effective unambiguous overlap) and `recomb` `qc.ambiguous_fraction`; high ambiguity reduces statistical support rather than forcing erroneous calls. |
+| **Low-coverage / short amplicons** | Inputs with `<100` unambiguous bases (`A/C/G/T/U`, excluding gaps, `N`/`n`, and IUPAC ambiguity codes) are rejected before BLASTn. For norovirus, alignments with `<100` informative columns return `unassigned`; fragments below the default `170 nt` RdRp / `200 nt` VP1 thresholds emit the best candidate marked `rejected`. For sapovirus, no default coverage floor is enforced (`>=100` aligned sites and `>=50` comparable bases still required), and `orf{1,2}_distance_ci` widens automatically to flag cut-off uncertainty. | Inspect `*_sites`, `*_accepted`, `*_distance_ci`, and `gii4_window_cov`; do not call GII.4 variants from Region C alone when `gii4_window_cov` is low. |
+| **Sequences containing ambiguous bases (IUPAC `N`, `R`, `Y`, etc.)** | Non-`ACGT` IUPAC codes are accepted by input validation (non-IUPAC characters are rejected cleanly without crashing other batch entries), excluded from the `<100` unambiguous-base floor, mapped to a masked state, and excluded pairwise from TN93 distances, p-distances, and identity denominators. In `recomb`, IUPAC codes are masked to `N` and recorded in provenance; queries exceeding `5%` ambiguous bases return `insufficient_sequence`. | Check `*_sites` (effective unambiguous overlap) and `recomb` `qc.ambiguous_fraction`; high ambiguity reduces statistical support rather than forcing erroneous calls. |
 
 ---
 
@@ -186,7 +187,7 @@ CALICITYPER_DATA=/shared/calicityper-ref calicityper type contigs.fasta -o typed
 Typical labels include `none`, `weak`/`possible`/`likely`/`strong` (categorical multi-method ladder), and `insufficient_sequence`, `not_assessed`, or `failed` depending on QC/tool availability. One method alone never reaches `likely` or `strong`; short (`<5,000 nt`), low-information (`<500` parsimony-informative sites), or ambiguous (`>5%` N) inputs return `insufficient_sequence`. Whenever supporting OpenRDP hits name the query primarily in a parental role rather than as the recombinant, CaliciTyper sets `parental_role_warning: true` in JSON and appends a `parental_role_warning` note in `recomb.tsv`, prompting users to verify breakpoint directionality via flanking ML trees.
 
 ### Scoring components (configurable)
-Default evidence weighting combines method support, phylogenetic/segment support, breakpoint consistency, parental distinctness, and biological plausibility. See [`../calicityper/recomb_config.py`](../calicityper/recomb_config.py) and `--config`.
+Default evidence weighting combines method support, bootstrapped flanking nearest-neighbour TN93 segment support (`segment_support()`, controlled by `build_segment_trees`), breakpoint consistency, parental distinctness (`min(1.0, TN93 / 0.10)`, requiring `TN93 >= 0.05` for `strong`), and biological plausibility. See [`../calicityper/recomb_config.py`](../calicityper/recomb_config.py) and `--config`.
 
 ### OpenRDP dependency
 OpenRDP scanners are external and require a separate `numpy<2` environment (or the Apptainer image `containers/calicityper-tools.def`); set `CALICITYPER_OPENRDP` to the executable. `--dry-run` reports tool availability and whether queries would be assessed.
@@ -206,7 +207,7 @@ Prefer CLI flags over environment variables for correctness-affecting settings (
 | Sapovirus dual typing | `--type-sapovirus` / `--no-type-sapovirus` | `CALICITYPER_TYPE_SAPOVIRUS=1` | on | Enables Zhao et al. 2024 sapovirus VP1/RdRp dual typing. |
 | RIVM-style window gating | `--rivm-window-mode` / `--no-rivm-window-mode` | `CALICITYPER_RIVM_WINDOW_MODE=1` | off | For RIVM comparison/replication rather than maximizing correct calls. |
 
-Other key flags: `--bootstraps`, `--min-support`, `--max-refs-per-type`, `--seed`, `--threads`.
+Other key flags: `--bootstraps`, `--min-support`, `--max-refs-per-type` (`0` = unlimited), `--seed`, `--threads`.
 External paths/env vars: `CALICITYPER_DATA`, `CALICITYPER_BLASTN`, `CALICITYPER_MAFFT`, `CALICITYPER_CLUSTALW`, `CALICITYPER_OPENRDP`.
 
 ### Determinism definition
@@ -232,7 +233,7 @@ export CALICITYPER_DATA=/shared/calicityper-ref
 ### Extending the reference bundle safely (custom/private references)
 To add newly published or private surveillance references without modifying the official `v0.8.1` bundle:
 1. Copy the verified reference directory to a new location (`cp -r <ref_dir> /shared/calicityper-custom`).
-2. Append your vetted sequences to the relevant `.aln`/`.orf` alignment (re-aligning with MAFFT and rebuilding the BLASTn database with `makeblastdb` if whole-genome references were added).
+2. Append your vetted sequences to the relevant `.aln`/`.orf` alignment (re-aligning with MAFFT and rebuilding the BLASTn database with `makeblastdb` if whole-genome references were added). Because `--max-refs-per-type` selects the closest references per type to each query (or pass `--max-refs-per-type 0` to keep all references), newly appended sequences are eligible for NJ tree construction immediately.
 3. Sign the custom directory with a local checksum manifest:
    ```bash
    calicityper setup --rebuild-manifest --data-dir /shared/calicityper-custom --custom-version 0.8.1+local

@@ -312,30 +312,45 @@ def _translated(virus, genogroup):
 
     ref_dir = cg.REF_DIR["orf2"] if virus == "norovirus" else cg.SAPOVIRUS_REF_DIR["orf2"]
     for rec in SeqIO.parse(str(ref_dir / "all.orf"), "fasta"):
-        if rec.id.split("|")[0] == genogroup:
-            return rec.id.split("|")[2], ag._to_vp1_aa(str(rec.seq))
+        parts = rec.id.split("|")
+        if parts[0] == genogroup:
+            return parts[2], ag._to_vp1_aa(str(rec.seq))
     raise AssertionError(f"no {virus} {genogroup} reference")
 
 
-def test_guard_accepts_a_norovirus_gii_vp1():
-    name, aa = _translated("norovirus", "GII")
-    acc, cont = ag.check_gii_input(name, aa)
-    assert cont > 0.5 and acc
-
-
-def test_guard_accepts_gii_that_is_not_gii4():
-    # the site coordinates are resolved through a GII.4 anchor row, so any GII
-    # VP1 is in scope -- only non-GII input is refused
+def _translated_gii_by_prefix(prefix: str, *, negate: bool = False):
     from Bio import SeqIO
 
     from calicityper import config as cg
 
     for rec in SeqIO.parse(str(cg.REF_DIR["orf2"] / "all.orf"), "fasta"):
         gg, ty, acc = rec.id.split("|")[:3]
-        if gg == "GII" and not ty.startswith("GII.4"):
-            ag.check_gii_input(acc, ag._to_vp1_aa(str(rec.seq)))
-            return
-    raise AssertionError("no non-GII.4 GII reference to test")
+        if gg != "GII":
+            continue
+        matched = ty.startswith(prefix)
+        if matched ^ negate:
+            return acc, ty, ag._to_vp1_aa(str(rec.seq))
+    raise AssertionError(f"no norovirus GII reference matching prefix={prefix!r} negate={negate}")
+
+
+def test_guard_accepts_a_norovirus_gii4_vp1():
+    name, _ty, aa = _translated_gii_by_prefix("GII.4")
+    acc, cont = ag.check_gii_input(name, aa)
+    assert cont > 0.5 and acc
+
+
+def test_guard_refuses_non_gii4_gii_by_default_and_allows_opt_out():
+    # GII.4 antigenic site coordinates do not carry safely to other GII genotypes
+    # (e.g. GII.17) because VP1 length varies 530-550 aa across genotypes.
+    acc, ty, aa = _translated_gii_by_prefix("GII.4", negate=True)
+    with pytest.raises(ag.AntigenicError) as e:
+        ag.check_gii_input(acc, aa)
+    assert "not GII.4" in str(e.value)
+    assert ty in str(e.value)
+
+    # Explicit opt-out keeps GII genogroup-level compatibility when desired.
+    hit_acc, cont = ag.check_gii_input(acc, aa, require_gii4=False)
+    assert cont > 0.5 and hit_acc
 
 
 def test_guard_refuses_a_sapovirus_vp1():
@@ -364,6 +379,44 @@ def test_guard_refuses_something_that_is_not_a_vp1():
     with pytest.raises(ag.AntigenicError) as e:
         ag.check_gii_input("junk", "W" * 600)
     assert "matches no bundled VP1 reference" in str(e.value)
+
+
+def test_unaligned_allows_custom_anchor_and_reference_from_input_fasta(tmp_path, monkeypatch):
+    """Under --unaligned, --anchor and --reference may resolve to a user-supplied post-2024 GII.4 sequence."""
+    import json
+    from calicityper import cli
+
+    _acc, _ty, gii4_aa = _translated_gii_by_prefix("GII.4")
+    # Build two 540-aa GII.4-like sequences (custom anchor/ref + mutated query)
+    base = gii4_aa[:540] if len(gii4_aa) >= 540 else gii4_aa.ljust(540, "A")
+    q_list = list(base)
+    q_list[293] = "W" if q_list[293] != "W" else "Y"  # Site A (294)
+    q_aa = "".join(q_list)
+
+    fa = tmp_path / "in.faa"
+    fa.write_text(f">custom_2025_ref\n{base}\n>sample_q\n{q_aa}\n", encoding="utf-8")
+    out = tmp_path / "ag.tsv"
+
+    def _fake_align(recs, threads=1):
+        aln_refs = [("JX459908.1|Sydney", base)]
+        aln_qrys = list(recs)
+        return aln_refs, aln_qrys, aln_refs[0]
+
+    monkeypatch.setattr(ag, "align_unaligned_queries", _fake_align)
+    rc = cli.main([
+        "antigenic", str(fa), "--unaligned",
+        "--anchor", "custom_2025_ref",
+        "--reference", "custom_2025_ref",
+        "-o", str(out),
+    ])
+    assert rc == 0
+    lines = out.read_text(encoding="utf-8").strip().splitlines()
+    # Header + sample_q only (custom_2025_ref skipped as self-comparison)
+    assert len(lines) == 2
+    assert lines[1].startswith("sample_q\tcustom_2025_ref\t")
+    prov = json.loads((tmp_path / "ag.tsv.provenance.json").read_text(encoding="utf-8"))
+    assert prov["reference"] == "custom_2025_ref"
+    assert prov["input_guard"]["require_gii4"] is True
 
 
 # ------------------------------- radicality, mutated-site count, P-dimer export

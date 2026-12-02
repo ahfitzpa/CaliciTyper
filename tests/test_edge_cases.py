@@ -105,3 +105,75 @@ def test_gii4_variant_reference_missing_warning_on_divergent_or_rejected():
     assert r_ok["orf2_accepted"] == "accepted"
     assert "variant_reference_missing_risk" not in r_ok["note"]
 
+
+def test_short_length_gate_counts_strictly_unambiguous_acgtu():
+    """Lowercase 'n' and IUPAC ambiguity codes must not satisfy the >=100 nt length floor."""
+    # 50 unambiguous ACGT + 80 lowercase 'n' + 40 IUPAC ambiguity codes (R/Y/S/W/K/M)
+    seq_mixed = ("ACGT" * 12) + "AC" + ("n" * 80) + ("RYSWKM" * 6) + "BDHV"
+    assert ty.count_unambiguous_bases(seq_mixed) == 50
+    row, jobs = ty.plan_query("low_unambig", seq_mixed, hit=None)
+    assert jobs == []
+    assert "rejected: 50 unambiguous nt" in row["note"]
+
+    # Lowercase unambiguous a/c/g/t/u still count properly
+    seq_lower = "acgtu" * 20
+    assert ty.count_unambiguous_bases(seq_lower) == 100
+    row_ok, _ = ty.plan_query("lower_100", seq_lower, hit=None)
+    assert "rejected:" not in row_ok["note"]
+    assert "no BLAST hit" in row_ok["note"]
+
+
+def test_tree_assign_ranks_refs_by_query_distance_and_supports_unlimited():
+    """Appended close references must not be dropped by file-order cap; max_refs_per_type=0 keeps all."""
+    # Construct 300-nt synthetic alignment:
+    # Type A has 3 references: A_old1 and A_old2 are ~20% divergent from query,
+    # while A_appended (3rd entry, simulating `setup --rebuild-manifest`) is identical to query.
+    rng = np.random.default_rng(42)
+    base = np.array(list("ACGT"))
+    q_arr = base[rng.integers(0, 4, size=300)]
+
+    def _mutate(arr, frac):
+        out = arr.copy()
+        n = int(len(arr) * frac)
+        idx = rng.choice(len(arr), size=n, replace=False)
+        for i in idx:
+            out[i] = base[(np.where(base == out[i])[0][0] + 1) % 4]
+        return "".join(out)
+
+    q_seq = "".join(q_arr)
+    a_old1 = _mutate(q_arr, 0.22)
+    a_old2 = _mutate(q_arr, 0.24)
+    a_appended = q_seq  # exact match at the end of type A
+    b_base = base[rng.integers(0, 4, size=300)]
+    b1 = "".join(b_base)
+    b2 = _mutate(b_base, 0.02)
+    c_base = base[rng.integers(0, 4, size=300)]
+    c1 = "".join(c_base)
+
+    names = ["A_old1", "A_old2", "B1", "B2", "C1", "A_appended", "QUERY"]
+    types = {
+        "A_old1": "TypeA",
+        "A_old2": "TypeA",
+        "B1": "TypeB",
+        "B2": "TypeB",
+        "C1": "TypeC",
+        "A_appended": "TypeA",
+    }
+    codes = tree.encode([a_old1, a_old2, b1, b2, c1, a_appended, q_seq])
+
+    # Internal helper directly verifies A_appended is selected among the 2 TypeA refs
+    ref_names = ["A_old1", "A_old2", "B1", "B2", "C1", "A_appended"]
+    selected = tree._select_refs_per_type(names, types, "QUERY", codes, ref_names, 2)
+    assert "A_appended" in selected
+    assert len([nm for nm in selected if types[nm] == "TypeA"]) == 2
+
+    # assign() with max_refs_per_type=2 keeps 5 refs (2 A, 2 B, 1 C) and calls TypeA cleanly
+    res_capped = tree.assign(names, types, "QUERY", codes, nrep=25, seed=1, max_refs_per_type=2)
+    assert res_capped["n_refs"] == 5
+    assert res_capped["type"] == "TypeA"
+    assert res_capped["support"] >= 90.0
+
+    # max_refs_per_type=0 retains all 6 references (unlimited)
+    res_unlim = tree.assign(names, types, "QUERY", codes, nrep=25, seed=1, max_refs_per_type=0)
+    assert res_unlim["n_refs"] == 6
+    assert res_unlim["type"] == "TypeA"

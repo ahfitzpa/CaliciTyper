@@ -190,7 +190,7 @@ Tab-separated event-oriented table (one row per event; queries with no events em
 | `supporting_methods` | Comma-separated supporting methods/scanners. |
 | `candidate_major_parent` | Candidate major parent label/id (lineage label when metadata available, else sequence id). |
 | `candidate_minor_parent` | Candidate minor parent label/id. |
-| `phylogenetic_support` | Phylogenetic/segment support summary for the event. |
+| `phylogenetic_support` | Bootstrapped flanking nearest-neighbour TN93 segment-support summary (`segment_support()`, controlled by `build_segment_trees` / `--no-segment-trees`). |
 | `biological_region` | Genome region/context of breakpoint plausibility. |
 | `notes` | Additional notes/warnings (including QC/skip reasons). |
 
@@ -233,10 +233,14 @@ residues. It does not type, and nothing in it feeds a typing call.
 | `caveat` | the false-positive rate and experimental-evidence caveat, on every row |
 
 Residue numbers are GII.4 VP1 numbering resolved to **alignment columns**
-through the reference row. VP1 runs 530-550 residues across human genotypes,
-so the numbers cannot be carried to another genotype, and a reference shorter
-than 506 residues is refused: a trimmed or P2-only alignment renumbers every
-site silently.
+through the coordinate-anchor row (by default `--reference`, or a 540-aa GII.4
+anchor selected via `--anchor`, which may be a bundled GII.4 variant or a
+custom/post-2024 GII.4 sequence included in the input FASTA). VP1 runs 530-550
+residues across human genotypes, so the numbers cannot be carried to another
+genotype: non-GII.4 inputs (including other GII genotypes such as GII.17) are
+refused by default unless `--skip-input-check` is passed, and an anchor shorter
+than 506 residues is refused so a trimmed or P2-only alignment cannot renumber
+sites silently.
 
 `sequence_antigenic_alert` is a sequence-based alert only and **must not** be
 used to infer immune escape, vaccine relevance or phenotypic antigenicity
@@ -262,7 +266,7 @@ Exporting only the flagged strains is the point: it keeps a structural
 follow-up to a handful of alert candidates instead of the whole run.
 
 A `<out>.provenance.json` sidecar records the tool version, the reference,
-the input guard parameters (`k = 6`, `min_containment = 0.3`), the site
-definitions and their source, the alert rule, the BLOSUM62 radicality
+the input guard parameters (`k = 6`, `min_containment = 0.3`, `require_gii4 = true`),
+the site definitions and their source, the alert rule, the BLOSUM62 radicality
 interpretation caveat, and the entropy cut-off with a note that it came from a
 1,572-sequence corpus rather than from the alignment supplied.

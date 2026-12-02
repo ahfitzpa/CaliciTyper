@@ -9,6 +9,14 @@ for released versions.
 ## [Unreleased]
 
 ### Changed
+- **`--max-refs-per-type` now ranks references by distance to the query and allows `0` (unlimited).** Previously `tree.assign()` retained the first `N` references per type in alignment file order and CLI validation forbade `0`, which silently ignored newly appended custom references (`setup --rebuild-manifest`). `_select_refs_per_type()` now selects the closest `N` references per type to the query by pairwise unambiguous overlap p-distance (tie-breaking deterministically by overlap count and alignment order), while `--max-refs-per-type 0` retains all references.
+- **`calicityper antigenic` input guard now enforces genotype `GII.4` by default and supports custom anchors under `--unaligned`.** `check_gii_input()` (aliased as `check_gii4_input()`) now rejects non-GII.4 GII genotypes (e.g., GII.17) unless `--skip-input-check` / `require_gii4=False` is passed, preventing misaligned GII.4 P2 epitope coordinates. Under `--unaligned`, `--anchor` and `--reference` can now resolve to a user-supplied sequence in the input FASTA (e.g., a post-2024 GII.4 variant), skipping self-comparison.
+- **Documentation and docstring alignment:** Clarified `recomb` `segment_support()` (bootstrapped flanking nearest-neighbour TN93 distance switching, controlled by `build_segment_trees` / `--no-segment-trees`) and `parental_distinctness` (`min(1.0, TN93 / 0.10) >= 0.5`, i.e., `TN93 >= 0.05`), and updated stale docstrings in `typing.py` and `putative_novel.py`.
+
+### Fixed
+- **Strict unambiguous-base length gate (`<100 nt`).** Added `typing.count_unambiguous_bases()` counting strictly `A/C/G/T/U` (case-insensitive) and excluding gaps, lowercase `n`, and all IUPAC ambiguity codes (`R, Y, S, W, K, M, B, D, H, V`) in both `typing.plan_query()` and the pre-BLAST filter in `cli.py`.
+
+### Changed
 - **The repository is the tool only.** Everything used to measure CaliciTyper or to write the paper has moved to a separate benchmarking repository: `analysis/` (143 files of batch scripts and scored output), `BENCHMARKING.md`, and 19 of the 35 scripts — the benchmarks, the leave-one-out and truncation harnesses, the RIVM and recombination validations, the calibration and rule sweeps. What stays is the package, its tests, the docs, and the scripts that build and verify the reference data the tool ships, because `calicityper setup` checks every artefact against a manifest this repository owns and three tests assert the shipped set is internally consistent. `analysis/slurm/` turned out to be a byte-identical duplicate of the working copy, so the split removed a second copy of 33 batch scripts rather than moving it.
 - `tests/data/recomb_event_statuses.json`: per-event statuses and scores for two Table 3 strains, committed so the event-ordering regression still runs here now that the 16 MB panel is deposited elsewhere. The behaviour it pins belongs to the tool even though the evidence does not.
 

@@ -763,8 +763,8 @@ def _kmers(aa: str, k: int = GUARD_K) -> frozenset:
 
 
 @lru_cache(maxsize=None)
-def vp1_genogroup_panel(data_dir=None):
-    """[(virus, genogroup, accession, kmers)] from the bundled VP1 reference sets.
+def vp1_reference_panel(data_dir=None):
+    """[(virus, genogroup, genotype, accession, kmers)] from the bundled VP1 sets.
 
     Both genera are loaded because the guard has to tell a sapovirus VP1 from a
     norovirus one, and sapovirus genogroups reuse the names `GI`, `GII`, ... so
@@ -790,18 +790,25 @@ def vp1_genogroup_panel(data_dir=None):
             parts = rec.id.split("|")
             if len(parts) < 3:
                 continue
-            gg, _ty, acc = parts[:3]
+            gg, ty, acc = parts[:3]
             aa = _to_vp1_aa(str(rec.seq))
             if len(aa) >= GUARD_K:
-                panel.append((virus, gg, acc, _kmers(aa)))
+                panel.append((virus, gg, ty, acc, _kmers(aa)))
     return tuple(panel)
 
 
-def nearest_vp1_reference(aa: str, data_dir=None):
-    """(containment, virus, genogroup, accession) for the closest bundled VP1.
+@lru_cache(maxsize=None)
+def vp1_genogroup_panel(data_dir=None):
+    """[(virus, genogroup, accession, kmers)] backward-compatible 4-tuple view."""
+    return tuple((virus, gg, acc, kmers) for virus, gg, _ty, acc, kmers in vp1_reference_panel(data_dir))
+
+
+def nearest_vp1_genotype(aa: str, data_dir=None):
+    """(containment, virus, genogroup, genotype, accession) for the closest bundled VP1.
 
     Containment is the fraction of the REFERENCE's amino-acid k-mers present in
-    the query, which separates genogroups without needing an alignment.
+    the query, which separates genogroups and genotypes without needing an
+    alignment.
 
     Normalised by the reference and not by the query on purpose: dividing by the
     query's k-mer count penalises length, so a whole-genome translation scored
@@ -811,41 +818,66 @@ def nearest_vp1_reference(aa: str, data_dir=None):
     question the guard needs answered.
     """
     q = _kmers(aa)
-    best = (0.0, None, None, None)
+    best = (0.0, None, None, None, None)
     if not q:
         return best
-    for virus, gg, acc, ref_k in vp1_genogroup_panel(data_dir):
+    for virus, gg, ty, acc, ref_k in vp1_reference_panel(data_dir):
         if not ref_k:
             continue
         c = len(q & ref_k) / len(ref_k)
         if c > best[0]:
-            best = (c, virus, gg, acc)
+            best = (c, virus, gg, ty, acc)
     return best
 
 
-def check_gii_input(query_name: str, aa: str, data_dir=None) -> tuple[str, float]:
-    """Accept norovirus GII VP1 only; raise AntigenicError otherwise.
+def nearest_vp1_reference(aa: str, data_dir=None):
+    """(containment, virus, genogroup, accession) for the closest bundled VP1."""
+    c, virus, gg, _ty, acc = nearest_vp1_genotype(aa, data_dir)
+    return (c, virus, gg, acc)
+
+
+def check_gii_input(
+    query_name: str,
+    aa: str,
+    data_dir=None,
+    *,
+    require_gii4: bool = True,
+) -> tuple[str, float]:
+    """Accept norovirus GII.4 VP1 by default; raise AntigenicError otherwise.
 
     Returns (nearest accession, containment) so the caller can record what the
-    query was matched against.
+    query was matched against. Set ``require_gii4=False`` only for deliberate
+    cross-genotype GII exploratory work.
     """
-    cont, virus, gg, acc = nearest_vp1_reference(aa, data_dir)
+    cont, virus, gg, ty, acc = nearest_vp1_genotype(aa, data_dir)
     if virus is None or cont < GUARD_MIN_CONTAINMENT:
         raise AntigenicError(
             f"query {query_name!r} matches no bundled VP1 reference "
             f"(best {GUARD_K}-mer containment {cont:.3f} < {GUARD_MIN_CONTAINMENT}); "
-            f"`calicityper antigenic` takes a norovirus GII VP1 (complete ORF2)."
+            f"`calicityper antigenic` takes a norovirus GII.4 VP1 (complete ORF2)."
         )
     if virus != "norovirus" or gg.split(".")[0] != "GII":
         where = f"{virus} {gg}"
         raise AntigenicError(
             f"query {query_name!r} is nearest {where} reference {acc} "
-            f"(containment {cont:.3f}), not norovirus GII. The site coordinates are "
-            f"GII VP1 numbering resolved through a GII.4 anchor, so a {where} VP1 "
+            f"(containment {cont:.3f}), not norovirus GII.4. The site coordinates are "
+            f"GII.4 VP1 numbering resolved through a 540-aa GII.4 anchor, so a {where} VP1 "
             f"would be scored as antigenic change on divergence alone. "
-            f"Type the sequence first (`calicityper type`) and pass GII VP1 only."
+            f"Type the sequence first (`calicityper type`) and pass GII.4 VP1 only."
+        )
+    if require_gii4 and (not ty or ty.split("_")[0] != "GII.4"):
+        raise AntigenicError(
+            f"query {query_name!r} is nearest norovirus {ty or gg} reference {acc} "
+            f"(containment {cont:.3f}), not GII.4. The site coordinates are GII.4 VP1 "
+            f"numbering (540 aa); VP1 length (530-550 aa) and P2 loop architecture vary "
+            f"across GII genotypes, so non-GII.4 sequences cannot be scored without "
+            f"structural mapping. Type the sequence first (`calicityper type`) and pass "
+            f"GII.4 VP1 only (or pass --skip-input-check to override)."
         )
     return acc, cont
+
+
+check_gii4_input = check_gii_input
 
 
 def load_gii4_variant_references(data_dir=None) -> list[tuple[str, str]]:
