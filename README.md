@@ -18,7 +18,7 @@ CaliciTyper (`calicityper`) assigns norovirus genogroup, ORF1 polymerase (P-) ty
 
 - **Validated/supported genotyping scope:** norovirus **GI/GII** (ORF1 + ORF2) and broad Caliciviridae genogroup detection.
 - **Sapovirus:** VP1 genotyping and RdRp P-typing per Zhao *et al.* 2024, on by default, reported as a dual type (`GI.4[P1]`) with 95% Wilson CIs on observed p-distances and second-nearest type distance margins. VP1 is reliable; RdRp assigns accurately among known P-types, but **sapovirus RdRp novelty screening is not implemented** (P-types are provisional) — see [`docs/SAPOVIRUS_STATUS.md`](docs/SAPOVIRUS_STATUS.md). Disable with `--no-type-sapovirus` or `CALICITYPER_TYPE_SAPOVIRUS=0`.
-- **GII.4 antigenic sites:** `calicityper antigenic` annotates published antigenic-site differences, BLOSUM62 `site_radicality` (a substitution-score summary, not antigenic distance), and emits a sequence-based antigenic-change alert (`sequence_antigenic_alert`). Annotation only — feeds no typing, novelty or recombination call, refuses non-GII input, and must **not** be used to infer immune escape, vaccine relevance or phenotypic antigenicity without neutralisation, blockade or other experimental evidence.
+- **GII.4 antigenic sites:** `calicityper antigenic` annotates published antigenic-site differences, BLOSUM62 `site_radicality` (a substitution-score summary, not antigenic distance), and emits a sequence-based antigenic-change alert (`sequence_antigenic_alert`). Annotation only — feeds no typing, novelty or recombination call, refuses non-GII.4 input by default, and must **not** be used to infer immune escape, vaccine relevance or phenotypic antigenicity without neutralisation, blockade or other experimental evidence.
 - **Not validated:** non-GI/GII norovirus genotyping calls may be reported (`--type-all-groups`) but are not validated.
 - **Research software:** independent reimplementation (not produced by or affiliated with RIVM).
 
@@ -131,8 +131,9 @@ calicityper recomb --alignment panel.fasta --query SAMPLE_01 -o recomb_out/
 calicityper recomb --alignment panel.fasta --query SAMPLE_01 --virus sapovirus -o recomb_out/
 calicityper recomb --alignment panel.fasta --query SAMPLE_01 --dry-run
 
-# GII.4 antigenic-site annotation. Norovirus GII VP1 only (complete ORF2);
-# --unaligned translates and aligns against the bundled GII.4 variants.
+# GII.4 antigenic-site annotation. Norovirus GII.4 VP1 only (complete ORF2);
+# --unaligned translates and aligns against the bundled GII.4 variants (and
+# accepts custom post-2024 GII.4 sequences via --anchor/--reference).
 calicityper antigenic vp1.faa -o antigenic.tsv
 calicityper antigenic orf2_cds.fasta --unaligned -o antigenic.tsv --threads 8
 calicityper antigenic --show-sites
@@ -188,7 +189,7 @@ Design rationale and the measurements behind each threshold:
 
 ## Input/output notes
 
-- **Input:** FASTA contigs/genomes for `type`/`novel` (not raw FASTQ). `recomb` requires `--alignment` or `--input`. `antigenic` takes an aligned VP1 amino-acid FASTA, or, with `--unaligned`, unaligned ORF2 nucleotide or VP1 amino-acid sequence; either way it must be a **norovirus GII complete VP1** and anything else is refused, because the site coordinates are GII VP1 numbering resolved through a GII.4 anchor. **Stdin is not supported** for sequence input.
+- **Input:** FASTA contigs/genomes for `type`/`novel` (not raw FASTQ). `recomb` requires `--alignment` or `--input`. `antigenic` takes an aligned VP1 amino-acid FASTA, or, with `--unaligned`, unaligned ORF2 nucleotide or VP1 amino-acid sequence; either way it must be a **norovirus GII.4 complete VP1** and non-GII.4 inputs (including other GII genotypes such as GII.17) are refused by default, because the site coordinates are GII.4 VP1 numbering resolved through a GII.4 anchor. **Stdin is not supported** for sequence input.
 - **Output:** `type`/`novel` write TSV to stdout by default (`-o -`) or to a file; diagnostic logs and progress messages go to stderr (use `--quiet`/`-q` or `--log-level {DEBUG,INFO,WARNING,ERROR}` on any subcommand).
 - **`--report PREFIX`:** writes `PREFIX.md`, `PREFIX.json`, `PREFIX.html`.
 - **Provenance/auditability:** file-based TSV outputs get `*.provenance.json` written atomically; JSON outputs record `tool_version`, `runtime` (Python + dependency versions), `input_sha256`, `external_tools` versions, effective parameters, and reference-set DOI/version/manifest hash. See [`docs/OUTPUT_SCHEMA.md`](docs/OUTPUT_SCHEMA.md).
@@ -202,10 +203,10 @@ Design rationale and the measurements behind each threshold:
 | Norovirus dual genotyping (ORF1 + ORF2) | GI, GII | **Validated/supported** | Primary supported typing use case. |
 | Norovirus genotyping attempts | GIII–GX | **Not validated** | May be reported; restricted by default. |
 | GII.4 variant resolution | 11 variants | Supported (within bundled set) | Variant suffix in `orf2_type`. |
-| Putative novel ORF1/ORF2 screening | Norovirus only | **Tentative screening** | Not a genotype designation; `not_assessable` possible. Sapovirus is declined with a reason: the published RdRp cut-off overlaps between-type distances, so only 1 of 20 testable P-types is separated from every other P-type in its genogroup. |
+| Putative novel ORF1/ORF2 screening | Norovirus ORF1/ORF2 + sapovirus VP1 | **Tentative screening** | Not a genotype designation; `not_assessable` possible. Sapovirus VP1 novelty uses the Zhao *et al.* 2024 cut-offs (`0.161`/`0.503`), while sapovirus RdRp is declined (`not_assessable`): the published `0.266` RdRp cut-off overlaps between-type distances, so only 1 of 20 testable P-types is separated from every other P-type in its genogroup. |
 | Recombination analysis | Norovirus, sapovirus | Working with caveats | Alignment-dependent; optional OpenRDP/external tools. **`--virus` defaults to `norovirus`** and sets the junction model, so pass `--virus sapovirus` for sapovirus. |
 | Sapovirus dual typing (VP1 genotype + RdRp P-type) | Multi-genogroup, Zhao et al. 2024 scheme | **On by default**, benchmarked | Nucleotide p-distance cut-offs (VP1 `0.161`/`0.503`, RdRp `0.266`/`0.531`); beyond the cut-off a query is `untypeable`, never assigned to its nearest neighbour. `--no-type-sapovirus` reports genogroup only. RdRp P-types are provisional: the cut-off cannot flag a novel P-type. |
-| GII.4 antigenic-site annotation (`antigenic`) | Norovirus GII VP1 | Annotation only | Reports which published antigenic-site residues differ from the nearest GII.4 variant. Needs a complete VP1; non-GII input is refused (`--skip-input-check` overrides). Feeds no genotype, P-type, novelty or recombination call. |
+| GII.4 antigenic-site annotation (`antigenic`) | Norovirus **GII.4** VP1 | Annotation only | Reports which published antigenic-site residues differ from the nearest GII.4 variant (or custom `--reference`/`--anchor`). Needs a complete VP1; non-GII.4 input (including other GII genotypes such as GII.17) is refused by default (`--skip-input-check` overrides). Feeds no genotype, P-type, novelty or recombination call. |
 | Raw reads (FASTQ) | — | Unsupported | Assemble first. |
 
 More detail: [`docs/REFERENCE.md`](docs/REFERENCE.md#supported-vs-unsupported).

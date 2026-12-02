@@ -16,7 +16,7 @@ from calicityper import antigenic as ag, cli, config as cg, putative_novel, setu
         (["type", "dummy.fa", "--min-support", "150"], "--min-support"),
         (["type", "dummy.fa", "--min-support", "-1"], "--min-support"),
         (["type", "dummy.fa", "--min-sites", "-5"], "--min-sites"),
-        (["type", "dummy.fa", "--max-refs-per-type", "0"], "--max-refs-per-type"),
+        (["type", "dummy.fa", "--max-refs-per-type", "-1"], "--max-refs-per-type"),
         (["recomb", "--alignment", "a.fa", "--openrdp-timeout", "0"], "--openrdp-timeout"),
         (["recomb", "--alignment", "a.fa", "--pvalue-threshold", "1.5"], "--pvalue-threshold"),
         (["recomb", "--alignment", "a.fa", "--min-length", "0"], "--min-length"),
@@ -43,6 +43,7 @@ def test_runtime_overrides_restores_module_globals(tmp_path: Path):
 
     rc = cli.main([
         "type", str(fa), "-o", str(out),
+        "--max-refs-per-type", "0",
         "--min-sites", "123",
         "--no-type-sapovirus",
         "--novel-distance", "p",

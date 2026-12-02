@@ -99,10 +99,13 @@ class RecombConfig:
     max_breakpoint_distance: int = 250
     methods: tuple = ALL_METHODS
     run_gard: bool = False                                 # stage 3; off until validated
+    # Enables segment_support() bootstrapped flanking nearest-neighbour TN93
+    # distance-switch checks on each side of a breakpoint (key name retained
+    # for config backward compatibility).
     build_segment_trees: bool = True
     segment_bootstraps: int = 100
     min_segment_sites: int = 100
-    # Columns either side of a breakpoint used for the phylogeny check.
+    # Columns either side of a breakpoint used for the segment-support check.
     # 0 means "use the whole segment", which confirms recombination but
     # cannot localise it -- see segment_support().
     segment_window: int = 1000

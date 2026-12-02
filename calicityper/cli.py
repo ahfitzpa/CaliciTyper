@@ -133,8 +133,8 @@ def _validate_numeric_args(a: argparse.Namespace) -> str | None:
     if min_support is not None and not (0.0 <= min_support <= 100.0):
         return f"--min-support must be between 0 and 100 (got {min_support})."
     max_refs = getattr(a, "max_refs_per_type", None)
-    if max_refs is not None and max_refs < 1:
-        return f"--max-refs-per-type must be >= 1 (got {max_refs})."
+    if max_refs is not None and max_refs < 0:
+        return f"--max-refs-per-type must be >= 0 (0 = unlimited; got {max_refs})."
     for attr, flag in (
         ("min_sites", "--min-sites"),
         ("min_sites_orf1", "--min-sites-orf1"),
@@ -178,7 +178,8 @@ def _add_type_args(p):
                    help="opt-in sequential binomial early stopping at 25/100 replicates when support "
                         "is 25/25 (100%%) or <=8/25 (<=32%%); borderline calls still run all replicates")
     p.add_argument("--min-support", type=float, default=70.0, help="minimum bootstrap %% to accept a type [default: 70]")
-    p.add_argument("--max-refs-per-type", type=int, default=2, help="reference sequences per type used in the tree [default: 2]")
+    p.add_argument("--max-refs-per-type", type=int, default=2,
+                   help="closest reference sequences per type used in the tree; 0 = unlimited [default: 2]")
     p.add_argument("--threads", type=int, default=1,
                    help="worker processes for typing/alignment chunks [default: 1]. "
                         "BLAS/OpenMP threads are pinned per process by default to avoid oversubscription.")
@@ -246,7 +247,8 @@ def _add_novel_args(p):
     p.add_argument("--fast-boot", action="store_true",
                    help="opt-in sequential binomial early stopping at 25/100 replicates for typing context")
     p.add_argument("--min-support", type=float, default=70.0, help="minimum bootstrap %% for typing context [default: 70]")
-    p.add_argument("--max-refs-per-type", type=int, default=2, help="reference sequences per type [default: 2]")
+    p.add_argument("--max-refs-per-type", type=int, default=2,
+                   help="closest reference sequences per type used in the tree; 0 = unlimited [default: 2]")
     p.add_argument("--threads", type=int, default=1,
                    help="worker processes for typing/alignment chunks [default: 1]")
     p.add_argument("--seed", type=int, default=1, help="random seed for reproducibility [default: 1]")
@@ -303,7 +305,7 @@ def _add_recomb_args(p):
     p.add_argument("--skip-gard", action="store_true", help="do not run HyPhy GARD")
     p.add_argument("--skip-rdp", action="store_true", help="do not run OpenRDP scanners")
     p.add_argument("--no-segment-trees", action="store_true",
-                   help="skip segment phylogeny checks (faster, less evidence)")
+                   help="skip bootstrapped flanking nearest-neighbour TN93 segment-support checks (faster, less evidence)")
     p.add_argument("--verbose", action="store_true", help="print progress/info to stderr")
     p.add_argument("--dry-run", action="store_true",
                    help="validate inputs and report what would run (including tool availability), then stop")
@@ -364,6 +366,7 @@ def _antigenic_provenance(a, reference, n_seqs, entropy, path):
         "input_guard": {
             "k": ag.GUARD_K,
             "min_containment": ag.GUARD_MIN_CONTAINMENT,
+            "require_gii4": True,
             "skipped": bool(getattr(a, "skip_input_check", False)),
         },
         "site_definitions": "Parra et al. 2026 J Virol doi:10.1128/jvi.01804-25 (CC BY 4.0)",
@@ -404,15 +407,17 @@ def _add_antigenic_args(p):
     p.add_argument("--threads", type=int, default=1,
                    help="MAFFT threads when --unaligned is used [default: 1]")
     p.add_argument("--reference", metavar="NAME",
-                   help="sequence id to compare against; default is the first record (or nearest GII.4 variant under --unaligned)")
+                   help="sequence id to compare against (bundled GII.4 variant or a sequence in the input FASTA); "
+                        "default is the first record (or nearest GII.4 variant under --unaligned)")
     p.add_argument("--anchor", metavar="NAME",
-                   help="optional 540-aa GII.4 coordinate-anchor id in the alignment "
-                        "(e.g. JX459908.1|Sydney) when --reference is a 539-aa pre-2002 variant")
+                   help="optional 540-aa GII.4 coordinate-anchor id (from bundled GII.4 references or the input FASTA, "
+                        "e.g. JX459908.1|Sydney or a newer post-2024 variant) when --reference is a 539-aa pre-2002 variant")
     p.add_argument("--skip-input-check", action="store_true",
-                   help="annotate even when a query is not a norovirus GII VP1. The site "
-                        "coordinates are GII VP1 numbering, so the residues reported for "
-                        "another genogroup or genus are not the published sites; for "
-                        "deliberate cross-genotype work and synthetic input only")
+                   help="annotate even when a query is not a norovirus GII.4 VP1. The site "
+                        "coordinates are GII.4 VP1 numbering (VP1 length varies 530-550 aa across "
+                        "genotypes), so the residues reported for another genotype, genogroup, or "
+                        "genus are not the published sites; for deliberate cross-genotype work and "
+                        "synthetic input only")
     p.add_argument("--export-novel-pdimer", metavar="FASTA",
                    help="write P-domain homodimer FASTA (SEQ:SEQ, the colabfold/boltz "
                         "chain form) for queries flagged sequence_antigenic_alert only, "
@@ -452,27 +457,30 @@ def _run_antigenic(a):
             return 2
         try:
             aln_refs, aln_qrys, anchor = ag.align_unaligned_queries(recs, threads=a.threads)
+            all_aln = aln_refs + aln_qrys
             if getattr(a, "anchor", None):
-                ahit = [r for r in aln_refs if r[0] == a.anchor or r[0].split("|")[0] == a.anchor]
+                ahit = [r for r in all_aln if r[0] == a.anchor or r[0].split("|")[0] == a.anchor]
                 if not ahit:
-                    print(f"Error: coordinate anchor {a.anchor!r} is not in bundled GII.4 references.",
+                    print(f"Error: coordinate anchor {a.anchor!r} is not in bundled GII.4 references or input FASTA.",
                           file=sys.stderr)
                     return 2
                 anchor = ahit[0]
             cols = ag.residue_columns(anchor[1], all_res)
-            pool_seqs = [s for _, s in aln_refs] + [s for _, s in aln_qrys]
+            pool_seqs = [s for _, s in all_aln]
             ent = ag.site_entropy(pool_seqs, cols)
             fixed_ref = None
             if a.reference:
-                rhit = [r for r in aln_refs if r[0] == a.reference or r[0].split("|")[0] == a.reference]
+                rhit = [r for r in all_aln if r[0] == a.reference or r[0].split("|")[0] == a.reference]
                 if not rhit:
-                    print(f"Error: reference {a.reference!r} is not in bundled GII.4 references.",
+                    print(f"Error: reference {a.reference!r} is not in bundled GII.4 references or input FASTA.",
                           file=sys.stderr)
                     return 2
                 fixed_ref = rhit[0]
 
             for qname, qseq in aln_qrys:
-                # norovirus GII VP1 only: see antigenic.check_gii_input
+                if fixed_ref is not None and qname == fixed_ref[0]:
+                    continue
+                # norovirus GII.4 VP1 only: see antigenic.check_gii_input
                 if not getattr(a, "skip_input_check", False):
                     ag.check_gii_input(qname, qseq.replace("-", "").replace(".", ""))
                 chosen_ref = fixed_ref or min(
@@ -523,7 +531,7 @@ def _run_antigenic(a):
             for name, seq in recs:
                 if name == ref[0]:
                     continue
-                # norovirus GII VP1 only: see antigenic.check_gii_input
+                # norovirus GII.4 VP1 only: see antigenic.check_gii_input
                 if not getattr(a, "skip_input_check", False):
                     ag.check_gii_input(name, seq.replace("-", "").replace(".", ""))
                 ann = ag.annotate(name, seq, ref[0], ref[1],
@@ -738,7 +746,7 @@ def _align_and_type(a):
     blast_recs = [
         (rid, s) for rid, s in recs
         if not ty.invalid_characters(s)
-        and len(str(s).replace("-", "").replace("N", "")) >= cg.MIN_INPUT_NT
+        and ty.count_unambiguous_bases(s) >= cg.MIN_INPUT_NT
     ]
     if blast_recs:
         with tempfile.TemporaryDirectory(prefix="calicityper_") as td:

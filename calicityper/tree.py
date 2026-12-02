@@ -325,20 +325,60 @@ def _sample_pattern_weights(rng, L, probs, inv, n_pats, count):
     )
 
 
+def _select_refs_per_type(names, types, query, codes, refs, max_refs_per_type):
+    """Keep up to ``max_refs_per_type`` closest references per type to ``query``.
+
+    Ranking by pairwise uncorrected p-distance over unambiguous overlapping
+    sites (tie-breaking deterministically by higher overlap then original
+    alignment order) avoids arbitrary file-order dependence and ensures that
+    newly appended local/custom references are considered rather than silently
+    dropped when a type already has >= ``max_refs_per_type`` entries.
+    Preserves the original relative order of kept references.
+    """
+    by_type = {}
+    for pos, nm in enumerate(refs):
+        by_type.setdefault(types[nm], []).append((pos, nm))
+
+    need_rank = any(len(v) > max_refs_per_type for v in by_type.values())
+    if not need_rank:
+        return refs
+
+    name_to_idx = {nm: i for i, nm in enumerate(names)}
+    q = codes[name_to_idx[query]]
+    q_valid = q < 4
+
+    kept_positions = []
+    for entries in by_type.values():
+        if len(entries) <= max_refs_per_type:
+            kept_positions.extend(pos for pos, _nm in entries)
+            continue
+        scored = []
+        for pos, nm in entries:
+            r = codes[name_to_idx[nm]]
+            both = q_valid & (r < 4)
+            n_ov = int(both.sum())
+            p_dist = float((q[both] != r[both]).sum()) / n_ov if n_ov > 0 else 1.0
+            scored.append((p_dist, -n_ov, pos, nm))
+        scored.sort()
+        kept_positions.extend(pos for _d, _ov, pos, _nm in scored[:max_refs_per_type])
+
+    kept_positions.sort()
+    return [refs[pos] for pos in kept_positions]
+
+
 def assign(names, types, query, codes, nrep=100, seed=1, min_support=70.0,
            max_refs_per_type=None, fast_boot=False):
     """names: aligned sequence names (references + query); types: {ref_name: type}; query: its name.
+
+    When ``max_refs_per_type`` > 0, selects the closest ``max_refs_per_type``
+    references per type to ``query`` (by pairwise overlap p-distance, with
+    deterministic tie-breaking). Pass ``0`` or ``None`` to retain all references.
     Returns dict(type, support, supports, n_sites, n_refs)."""
     if query not in names:
         raise ValueError(f"{query!r} is not in names")
     refs = [n for n in names if n != query and n in types]
     if max_refs_per_type:
-        seen, keep = {}, []
-        for n in refs:
-            seen[types[n]] = seen.get(types[n], 0) + 1
-            if seen[types[n]] <= max_refs_per_type:
-                keep.append(n)
-        refs = keep
+        refs = _select_refs_per_type(names, types, query, codes, refs, max_refs_per_type)
     order = [query] + refs
     idx = [names.index(n) for n in order]
     codes = codes[idx]
