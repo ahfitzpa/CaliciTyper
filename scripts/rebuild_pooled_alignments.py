@@ -29,7 +29,6 @@ import hashlib
 import io
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from Bio import AlignIO, SeqIO

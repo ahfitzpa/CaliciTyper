@@ -118,7 +118,10 @@ def main():
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         with tarfile.open(archive) as tar:
-            tar.extractall(td, members=sd._safe_members(tar))
+            if sys.version_info >= (3, 12):
+                tar.extractall(td, members=sd._safe_members(tar), filter="data")
+            else:
+                tar.extractall(td, members=sd._safe_members(tar))
         ok, problems = sd.verify(Path(td), manifest, quiet=True)
     if not ok:
         raise SystemExit(f"archive failed verification after writing: {problems[:5]}")

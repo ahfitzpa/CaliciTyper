@@ -94,8 +94,6 @@ def main():
         print(f"\nWARNING: {REFERENCE} (Ehime643) is not in our GI RdRp set at all; "
               f"the published GI.P5 representative is missing.")
 
-    idx = {n: i for i, (n, _, _) in enumerate(members)}
-    code = {n: c for n, _, c in members}
     D = {}
     for (n1, _, c1), (n2, _, c2) in itertools.combinations(members, 2):
         v = pdist(c1, c2)
