@@ -6,8 +6,9 @@ authors:
   - family-names: Fitzpatrick
     given-names: Amy
     affiliation: University College Dublin
-version: 0.8.1
+version: 0.8.2
 date-released: "2026-12-16"
+doi: "10.5281/zenodo.25007210"
 license: MIT
 repository-code: "https://github.com/ahfitzpa/CaliciTyper"
 abstract: >-

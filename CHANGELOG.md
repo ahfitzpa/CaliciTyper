@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for released versions.
 
+## [0.8.2] - 2026-12-16
+
+### Changed
+- Packaging, documentation and Zenodo metadata sync with no changes to typing, novelty, recombination or antigenic algorithms. Uses the unchanged `0.8.1` reference set (`doi:10.5281/zenodo.24354774`) and `0.8.1` benchmarking archive (`doi:10.5281/zenodo.25292515`).
+- Added benchmarking companion repository and Zenodo dataset links to `README.md`, added Zenodo software concept DOI (`10.5281/zenodo.25007210`) to `CITATION.cff` and `README.md`, and aligned the README dependency summary with `pyproject.toml` (`pandas` in `test` extras).
+
 ## [0.8.1] - 2026-12-16
 
 ### Added

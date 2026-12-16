@@ -11,6 +11,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![CI tested](https://img.shields.io/badge/CI-3.10%20%7C%203.12-blue.svg)](.github/workflows/ci.yml)
 [![Status](https://img.shields.io/badge/status-research_code-orange.svg)](#how-to-cite--how-results-were-validated)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25007210.svg)](https://doi.org/10.5281/zenodo.25007210)
 
 # CaliciTyper
 
@@ -236,6 +237,7 @@ Full troubleshooting and performance guidance: [`docs/REFERENCE.md`](docs/REFERE
   author = {Amy Heather Fitzpatrick},
   title  = {CaliciTyper: command-line calicivirus genotyping and recombination analysis},
   url    = {https://github.com/ahfitzpa/CaliciTyper},
+  doi    = {10.5281/zenodo.25007210},
   year   = {2026}
 }
 ```
@@ -258,9 +260,9 @@ Full troubleshooting and performance guidance: [`docs/REFERENCE.md`](docs/REFERE
 
 ## Dependencies and reproducible environments
 
-- **Mandatory:** Python `>=3.10` (CI: 3.10/3.12), `biopython>=1.81,<2`, `numpy>=2.0,<3`, `pandas>=2.0,<4`; external `blastn` (BLAST+) and `mafft`.
+- **Mandatory:** Python `>=3.10` (CI: 3.10/3.12), `biopython>=1.81,<2`, `numpy>=2.0,<3`; external `blastn` (BLAST+) and `mafft`.
 - **Recommended:** `numba>=0.59,<1` (bootstrap performance).
-- **Optional:** `bokeh>=3.1,<4` (HTML figures), `iqtree`/`clustalw` (specific workflows), OpenRDP (recomb scanners, separate `numpy<2` env).
+- **Optional:** `bokeh>=3.1,<4` (HTML figures), `pandas>=2.0,<4` (test suite), `iqtree`/`clustalw` (specific workflows), OpenRDP (recomb scanners, separate `numpy<2` env).
 - Dependencies carry an upper bound at the next major, so a new upstream release cannot change behaviour without a deliberate pin change. Raise a bound only after CI has run against that major.
 - Three levels of reproducibility, strongest last:
   - [`environment.yml`](environment.yml) — bounded spec, for a normal install. Resolves fresh, so versions differ between machines.
@@ -296,4 +298,16 @@ Fork and substantial rewrite of [zhuzhanji/NorovirusGenotyping](https://github.c
 
 MIT License ([`LICENSE`](LICENSE)). CaliciTyper name/logo notices: [`assets/NOTICE.md`](assets/NOTICE.md).
 
-Author: Amy Fitzpatrick, University College Dublin.
+Author: Amy Fitzpatrick, University College Dublin.
+
+## Benchmarking and archived datasets
+
+Benchmarking scripts, SLURM batch workflows, curated evaluation panels and figure-generation code supporting the CaliciTyper manuscript are hosted in the companion repository [ahfitzpa/CaliciTyper_manuscript](https://github.com/ahfitzpa/CaliciTyper_manuscript).
+
+All archived software and dataset deposits for CaliciTyper are hosted on Zenodo:
+
+| Deposit | Contents | Version DOI | Concept DOI (all versions) |
+|---|---|---|---|
+| **Software archive** | CaliciTyper source release (v0.8.2 is a packaging and documentation sync over v0.8.1 with unchanged algorithms; v0.8.1 archive at `10.5281/zenodo.25007211`) | [10.5281/zenodo.25007211](https://doi.org/10.5281/zenodo.25007211) (v0.8.1) | [10.5281/zenodo.25007210](https://doi.org/10.5281/zenodo.25007210) |
+| **Reference dataset (v0.8.1)** | `calicityper-reference-0.8.1.tar.gz`: curated norovirus and sapovirus reference alignments, BLAST databases and SHA-256 manifest fetched by `calicityper setup` | [10.5281/zenodo.24354774](https://doi.org/10.5281/zenodo.24354774) | [10.5281/zenodo.24161235](https://doi.org/10.5281/zenodo.24161235) |
+| **Benchmarking dataset (v0.8.1)** | `benchmarking-datasets-0.8.1.tar.gz`: scored concordance, LOO, LOGO, truncation, simulated amplicon, in silico PCR, recombination, prospective GenBank and GII.4 antigenic tables | [10.5281/zenodo.25292515](https://doi.org/10.5281/zenodo.25292515) | [10.5281/zenodo.25292514](https://doi.org/10.5281/zenodo.25292514) |
