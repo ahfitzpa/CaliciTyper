@@ -127,7 +127,7 @@ def test_every_input_record_yields_exactly_one_row(tmp_path):
 def test_merged_fasta_record_is_flagged_not_fatal(tmp_path):
     """A header merged into a sequence line (an interrupted download) must not
     crash MAFFT for the whole chunk: that record is reported untyped, the rest
-    are typed. Regression for KJ955493.1 in the RIVM set (job 1110626)."""
+    are typed. Regression for KJ955493.1 in the RIVM set."""
     recs = reference_genomes(2)
     s = str(recs[1].seq)
     q = tmp_path / "merged.fa"

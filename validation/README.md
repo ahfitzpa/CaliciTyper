@@ -26,7 +26,7 @@ Once it is in place:
 ```bash
 python scripts/fetch_rivm_test_set.py rivm_test_set.fasta   # ~4,392 seqs from GenBank
 calicityper rivm_test_set.fasta -o rivm_typed.tsv --threads 16
-python ../calicityper_runs/benchmarking/scripts/validate_vs_rivm.py rivm_typed.tsv
+python ../CaliciTyper_manuscript/benchmarking/scripts/validate_vs_rivm.py rivm_typed.tsv
 ```
 
 Only the small summary written to `results/` is committed, not the inputs.

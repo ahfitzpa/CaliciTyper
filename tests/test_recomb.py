@@ -181,7 +181,7 @@ def test_informative_sites_ignores_gaps_and_singletons(tmp_path):
 needs_openrdp = pytest.mark.skipif(
     not RC.load(None).openrdp(),
     reason="OpenRDP not installed; set CALICITYPER_OPENRDP")
-# ~50 min per dataset (measured, job 1126058): deselected unless -m slow.
+# ~50 min per dataset: deselected unless -m slow.
 slow = pytest.mark.slow
 
 # dataset -> (statuses allowed, expected breakpoint or None)
