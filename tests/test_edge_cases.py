@@ -1,4 +1,4 @@
-"""Edge-case & LOO exclusion tests addressing peer-review transparency checks.
+"""Edge-case and LOO exclusion tests for typing and recombination QC.
 
 Covers:
 1. LOO `exclude=[acc]` strictly removes the held-out accession from BOTH the

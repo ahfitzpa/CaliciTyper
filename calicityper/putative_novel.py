@@ -71,7 +71,7 @@ DISTANCE = os.environ.get("CALICITYPER_NOVEL_DISTANCE", "ml").lower()
 if DISTANCE == "patristic":
     DISTANCE = "ml"
 MEASURES = ("ml", "nj", "p")
-# Opt-in constrained IQ-TREE (-g) placement against a cached reference backbone tree (S6).
+# Opt-in constrained IQ-TREE (-g) placement against a cached reference backbone tree.
 FAST_NOVEL = os.environ.get("CALICITYPER_FAST_NOVEL", "").lower() in ("1", "true", "yes")
 
 VP1_LEN_TOL = 0.10        # complete VP1 must be within 10% of the reference length range

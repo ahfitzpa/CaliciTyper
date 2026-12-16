@@ -7,19 +7,17 @@ authors:
     given-names: Amy
     affiliation: University College Dublin
 version: 0.8.1
-date-released: "2026-11-17"
+date-released: "2026-12-16"
 license: MIT
 repository-code: "https://github.com/ahfitzpa/CaliciTyper"
 abstract: >-
-  calicityper assigns norovirus genogroup, ORF1 polymerase (P-) type and ORF2
-  capsid type to assembled contigs or whole genomes, replicating the published
-  method of the RIVM Norovirus Typing Tool: BLAST genogroup assignment, MAFFT
-  profile alignment onto fixed reference columns, neighbour-joining phylogeny,
-  and 100 bootstrap replicates with a 70% support threshold for assignment.
-  It is a fork and substantial rewrite of the NorovirusGenotyping project by
-  Yang Ji (zhuzhanji).
+  CaliciTyper is a command-line tool for dual RdRp and VP1 genotyping,
+  putative novel lineage screening, recombination analysis, and GII.4 VP1
+  antigenic-site profiling of noroviruses and sapoviruses.
 keywords:
   - norovirus
+  - sapovirus
+  - caliciviridae
   - genotyping
   - phylogenetics
   - bioinformatics
